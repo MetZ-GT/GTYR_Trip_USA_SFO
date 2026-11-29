@@ -207,6 +207,9 @@
     </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased min-h-screen">
+    <!-- 토스트 알림 배너 -->
+    <div id="toast-banner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-sf-navy text-white text-xs sm:text-sm font-bold shadow-lg border border-slate-700/70 max-w-[92vw] text-center"></div>
+
     <!-- 상단 헤더 (모바일에서는 자연스럽게 스크롤되도록 md:sticky 사용) -->
     <header class="md:sticky md:top-0 z-30 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 backdrop-blur">
         <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -420,7 +423,7 @@
                                 💡 Option 보관함
                             </h3>
                             <p class="text-xs text-slate-500 dark:text-slate-400">
-                                선택 일자 또는 지정 날짜 일정에 바로 끼워넣을 수 있어요.
+                                수정으로 시간·장소·링크를 바꾼 뒤 원하는 날짜 일정에 넣을 수 있어요.
                             </p>
                         </div>
                         <button
@@ -534,20 +537,20 @@
                 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2">
                     <div class="text-xs font-extrabold text-sf-bay">HOTEL · 숙소</div>
                     <h3 class="text-base font-extrabold">Grand Hyatt Union Square</h3>
-                    <p class="text-xs text-slate-600 dark:text-slate-300">345 Stockton St, San Francisco, CA 94108</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">유니언 스퀘어 &amp; 모스콘 센터(IEDM) 접근 우수</p>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">345 Stockton St, San Francisco, CA</p>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">유니언 스퀘어·모스콘 센터 도보/근거리 거점</p>
                 </div>
                 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2">
-                    <div class="text-xs font-extrabold text-sf-rose">TRANSIT · 대중교통</div>
-                    <h3 class="text-base font-extrabold">MuniMobile · Clipper · 페리</h3>
-                    <p class="text-xs text-slate-600 dark:text-slate-300">12/11~13 3일 Visitor Passport ($35/인) 활용</p>
-                    <p class="text-xs text-slate-600 dark:text-slate-300">12/14~16 학회·시내 이동 및 소살리토 페리 연계</p>
+                    <div class="text-xs font-extrabold text-sf-rose">TRANSIT · 이동 수단</div>
+                    <h3 class="text-base font-extrabold">BART · Muni · Ferry · Uber</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">Clipper 카드 / MuniMobile 패스 및 새벽 우버 예약</p>
+                    <p class="text-xs text-slate-600 dark:text-slate-300">12/13 요세미티 당일치기 투어 왕복 동선</p>
                 </div>
             </div>
 
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-base font-extrabold">항공 · 숙소 · 교통 메모 목록</h3>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-base font-extrabold">항공 · 숙소 · 교통 메모</h3>
                     <button
                         type="button"
                         onclick="addLogisticsNote()"
@@ -556,29 +559,22 @@
                         + 메모 추가
                     </button>
                 </div>
-                <div id="logistics-notes-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+                <div id="logistics-notes-list" class="space-y-2"></div>
             </div>
         </section>
     </main>
 
-    <!-- 알림 토스트 배너 -->
-    <div
-        id="toast-banner"
-        role="status"
-        aria-live="polite"
-        class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 dark:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg border border-slate-700/60 dark:border-slate-300 pointer-events-none transition"
-    ></div>
-
-    <!-- 옵션 추가 모달 -->
+    <!-- 옵션 추가/수정 모달 -->
     <div id="option-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[90dvh] flex flex-col overflow-hidden shadow-xl">
             <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="text-base font-extrabold">새 Option 추가</h3>
+                <h3 id="option-modal-title" class="text-base font-extrabold">새 Option 추가</h3>
                 <button type="button" onclick="closeOptionModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-bold text-lg">
                     ✕
                 </button>
             </div>
             <form onsubmit="saveOptionForm(event)" class="p-5 space-y-3.5 overflow-y-auto flex-1">
+                <input id="opt-edit-id" type="hidden" />
                 <div>
                     <label class="block text-xs font-bold mb-1">옵션 제목</label>
                     <input id="opt-title" type="text" required placeholder="예: 골든게이트 파크 일본정원 산책" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
@@ -611,10 +607,45 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold mb-1">장소</label>
+                        <label class="block text-xs font-bold mb-1">장소명</label>
                         <input id="opt-location" type="text" placeholder="예: Golden Gate Park, SF" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
                     </div>
                 </div>
+
+                <!-- 구글 지도 검색 / 링크·좌표 반영 (옵션 추가/수정 공용) -->
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-xs font-extrabold text-sf-bay">구글 지도 장소 검색 / 링크 반영</label>
+                        <button
+                            type="button"
+                            onclick="openGoogleMapsSearch('opt')"
+                            class="text-[11px] font-bold text-sf-terracotta underline"
+                        >
+                            Google 지도 열기 ↗
+                        </button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input
+                            id="opt-place-query"
+                            type="text"
+                            placeholder="장소명 검색 또는 구글맵 URL / 위도,경도"
+                            class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                        />
+                        <button
+                            type="button"
+                            onclick="searchOrApplyPlace('opt')"
+                            class="px-3 py-1.5 rounded-lg bg-sf-bay text-white text-xs font-bold shrink-0"
+                        >
+                            검색/반영
+                        </button>
+                    </div>
+                    <div id="opt-place-results" class="space-y-1"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="opt-lat" type="number" step="any" value="37.7897" placeholder="위도 (Lat)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                        <input id="opt-lng" type="number" step="any" value="-122.4074" placeholder="경도 (Lng)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold mb-1">메모</label>
                     <textarea id="opt-desc" rows="2" placeholder="날씨나 이동 동선 메모" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"></textarea>
@@ -735,7 +766,7 @@
                         <label class="text-xs font-extrabold text-sf-bay">구글 지도 장소 검색 / 링크 반영</label>
                         <button
                             type="button"
-                            onclick="openGoogleMapsSearch()"
+                            onclick="openGoogleMapsSearch('act')"
                             class="text-[11px] font-bold text-sf-terracotta underline"
                         >
                             Google 지도 열기 ↗
@@ -750,7 +781,7 @@
                         />
                         <button
                             type="button"
-                            onclick="searchOrApplyPlace()"
+                            onclick="searchOrApplyPlace('act')"
                             class="px-3 py-1.5 rounded-lg bg-sf-bay text-white text-xs font-bold shrink-0"
                         >
                             검색/반영
@@ -797,7 +828,7 @@
             return `sf_concierge_2026_${cleaned || "SF2026_COUPLE"}`;
         }
 
-        // 브라우저 CORS 및 JSON 본문/쿼리 저장을 지원하는 다중 동기화 어댑터
+        // Firestore 클라우드 방 저장 어댑터 호출
         async function writeStateToCloud(roomCode, stateObj) {
             const roomKey = getSanitizedRoomKey(roomCode);
             if (window.__sfCloudSyncAdapter && typeof window.__sfCloudSyncAdapter.write === "function") {
@@ -810,6 +841,7 @@
             return { ok: false, detail: "클라우드 동기화 어댑터 미준비" };
         }
 
+        // Firestore 클라우드 방 읽기 어댑터 호출
         async function readStateFromCloud(roomCode) {
             const roomKey = getSanitizedRoomKey(roomCode);
             if (window.__sfCloudSyncAdapter && typeof window.__sfCloudSyncAdapter.read === "function") {
@@ -1150,7 +1182,7 @@
             const daySelect = document.getElementById("act-day");
             if (daySelect) {
                 daySelect.innerHTML = DAYS_META.map((m) =>
-                    `<option value="${escapeHtml(m.day)}" ${m.day === window.state.selectedDay ? "selected" : ""}>${escapeHtml(m.day)}</option>`
+                    `<option value="${escapeHtml(m.day)}" ${m.day === window.state.selectedDay ? "selected" : ""}>${escapeHtml(m.label)}</option>`
                 ).join("");
             }
 
@@ -1192,14 +1224,18 @@
             document.getElementById("activity-modal").classList.add("hidden");
         }
 
-        function openGoogleMapsSearch() {
-            const q = (document.getElementById("act-place-query")?.value || document.getElementById("act-location")?.value || "San Francisco").trim();
+        function openGoogleMapsSearch(prefix = "act") {
+            const q = (
+                document.getElementById(`${prefix}-place-query`)?.value ||
+                document.getElementById(`${prefix}-location`)?.value ||
+                "San Francisco"
+            ).trim();
             window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`, "_blank", "noopener,noreferrer");
         }
 
-        function searchOrApplyPlace() {
-            const rawInput = (document.getElementById("act-place-query")?.value || "").trim();
-            const resultsEl = document.getElementById("act-place-results");
+        function searchOrApplyPlace(prefix = "act") {
+            const rawInput = (document.getElementById(`${prefix}-place-query`)?.value || "").trim();
+            const resultsEl = document.getElementById(`${prefix}-place-results`);
             if (!rawInput) {
                 showToast("장소명이나 구글 지도 링크/좌표를 입력해 주세요.");
                 return;
@@ -1211,13 +1247,13 @@
                 const lat = Number((atMatch || pairMatch)[1]);
                 const lng = Number((atMatch || pairMatch)[2]);
                 if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
-                    document.getElementById("act-lat").value = lat.toFixed(6);
-                    document.getElementById("act-lng").value = lng.toFixed(6);
+                    document.getElementById(`${prefix}-lat`).value = lat.toFixed(6);
+                    document.getElementById(`${prefix}-lng`).value = lng.toFixed(6);
                     const placeMatch = rawInput.match(/\/maps\/place\/([^/@]+)/);
                     if (placeMatch && placeMatch[1]) {
                         const decoded = decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
-                        if (!document.getElementById("act-location").value.trim()) {
-                            document.getElementById("act-location").value = decoded;
+                        if (!document.getElementById(`${prefix}-location`).value.trim()) {
+                            document.getElementById(`${prefix}-location`).value = decoded;
                         }
                     }
                     resultsEl.innerHTML = `<div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">좌표 반영됨: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>`;
@@ -1232,7 +1268,7 @@
                 resultsEl.innerHTML = matches.map((m) => `
                     <button
                         type="button"
-                        onclick="selectDbPlace('${escapeHtml(m.name)}', ${m.lat}, ${m.lng})"
+                        onclick="selectDbPlace('${prefix}', '${escapeHtml(m.name)}', ${m.lat}, ${m.lng})"
                         class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-sf-bay flex items-center justify-between"
                     >
                         <span>📍 ${escapeHtml(m.name)}</span>
@@ -1240,21 +1276,21 @@
                     </button>
                 `).join("");
             } else {
-                if (!document.getElementById("act-location").value.trim()) {
-                    document.getElementById("act-location").value = rawInput;
+                if (!document.getElementById(`${prefix}-location`).value.trim()) {
+                    document.getElementById(`${prefix}-location`).value = rawInput;
                 }
                 resultsEl.innerHTML = `<div class="text-[11px] text-slate-500">장소명이 입력되었습니다. 좌표는 직접 입력하거나 Google 지도에서 링크를 복사해 붙여넣어 주세요.</div>`;
             }
         }
 
-        function selectDbPlace(name, lat, lng) {
-            document.getElementById("act-location").value = name;
-            if (!document.getElementById("act-title").value.trim()) {
-                document.getElementById("act-title").value = name;
+        function selectDbPlace(prefix, name, lat, lng) {
+            document.getElementById(`${prefix}-location`).value = name;
+            if (!document.getElementById(`${prefix}-title`).value.trim()) {
+                document.getElementById(`${prefix}-title`).value = name;
             }
-            document.getElementById("act-lat").value = Number(lat).toFixed(6);
-            document.getElementById("act-lng").value = Number(lng).toFixed(6);
-            document.getElementById("act-place-results").innerHTML = `<div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">선택됨: ${escapeHtml(name)}</div>`;
+            document.getElementById(`${prefix}-lat`).value = Number(lat).toFixed(6);
+            document.getElementById(`${prefix}-lng`).value = Number(lng).toFixed(6);
+            document.getElementById(`${prefix}-place-results`).innerHTML = `<div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">선택됨: ${escapeHtml(name)}</div>`;
             showToast(`"${name}" 위치가 지정되었습니다.`);
         }
 
@@ -1950,13 +1986,22 @@
                                 </div>
                                 ${opt.desc ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(opt.desc)}</p>` : ""}
                             </div>
-                            <button
-                                type="button"
-                                onclick="deleteOptionItem('${escapeHtml(opt.id)}')"
-                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shrink-0 no-print"
-                            >
-                                영구삭제
-                            </button>
+                            <div class="flex items-center gap-1 shrink-0 no-print">
+                                <button
+                                    type="button"
+                                    onclick="openOptionModal('${escapeHtml(opt.id)}')"
+                                    class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700"
+                                >
+                                    수정
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="deleteOptionItem('${escapeHtml(opt.id)}')"
+                                    class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                                >
+                                    영구삭제
+                                </button>
+                            </div>
                         </div>
                         <div class="flex items-center gap-1.5 pt-1 no-print">
                             <select id="opt-target-day-${escapeHtml(opt.id)}" aria-label="옵션 추가 날짜" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
@@ -1975,12 +2020,36 @@
             }).join("");
         }
 
-        function openOptionModal() {
+        function openOptionModal(editOptId = null) {
             ensureTimeSelectorsInitialized();
+            document.getElementById("opt-place-results").innerHTML = "";
+            document.getElementById("opt-place-query").value = "";
+
+            if (editOptId) {
+                const target = (window.state.options || []).find((o) => o.id === editOptId);
+                if (target) {
+                    document.getElementById("option-modal-title").textContent = "Option 수정";
+                    document.getElementById("opt-edit-id").value = target.id;
+                    document.getElementById("opt-title").value = target.title || "";
+                    setTimeRangeSelectors("opt", target.time || "14:00 ~ 16:00", "14:00", "16:00");
+                    document.getElementById("opt-track").value = target.track || "both";
+                    document.getElementById("opt-location").value = target.location || "";
+                    document.getElementById("opt-lat").value = target.lat ?? 37.7897;
+                    document.getElementById("opt-lng").value = target.lng ?? -122.4074;
+                    document.getElementById("opt-desc").value = target.desc || "";
+                    document.getElementById("option-modal").classList.remove("hidden");
+                    return;
+                }
+            }
+
+            document.getElementById("option-modal-title").textContent = "새 Option 추가";
+            document.getElementById("opt-edit-id").value = "";
             document.getElementById("opt-title").value = "";
             setTimeRangeSelectors("opt", "14:00 ~ 16:00", "14:00", "16:00");
             document.getElementById("opt-track").value = "both";
             document.getElementById("opt-location").value = "";
+            document.getElementById("opt-lat").value = "37.7897";
+            document.getElementById("opt-lng").value = "-122.4074";
             document.getElementById("opt-desc").value = "";
             document.getElementById("option-modal").classList.remove("hidden");
         }
@@ -1991,25 +2060,45 @@
 
         function saveOptionForm(e) {
             e.preventDefault();
+            const editOptId = (document.getElementById("opt-edit-id")?.value || "").trim();
             const title = (document.getElementById("opt-title")?.value || "").trim();
             if (!title) return;
             const loc = (document.getElementById("opt-location")?.value || "").trim() || "San Francisco";
             const matchedDb = SF_PLACES_DB.find((p) => p.name.toLowerCase().includes(loc.toLowerCase()));
+            const latVal = Number(document.getElementById("opt-lat")?.value);
+            const lngVal = Number(document.getElementById("opt-lng")?.value);
+            const lat = !Number.isNaN(latVal) ? latVal : (matchedDb ? matchedDb.lat : 37.7897);
+            const lng = !Number.isNaN(lngVal) ? lngVal : (matchedDb ? matchedDb.lng : -122.4074);
 
-            window.state.options.unshift({
-                id: `opt-${Date.now()}`,
+            const optionPayload = {
+                id: editOptId || `opt-${Date.now()}`,
                 title,
                 time: readTimeRangeSelectors("opt", "14:00 ~ 16:00"),
                 track: document.getElementById("opt-track")?.value || "both",
                 location: loc,
-                lat: matchedDb ? matchedDb.lat : 37.7897,
-                lng: matchedDb ? matchedDb.lng : -122.4074,
+                lat,
+                lng,
                 desc: (document.getElementById("opt-desc")?.value || "").trim()
-            });
+            };
+
+            if (!Array.isArray(window.state.options)) {
+                window.state.options = [];
+            }
+
+            if (editOptId) {
+                const idx = window.state.options.findIndex((o) => o.id === editOptId);
+                if (idx >= 0) {
+                    window.state.options[idx] = optionPayload;
+                } else {
+                    window.state.options.unshift(optionPayload);
+                }
+            } else {
+                window.state.options.unshift(optionPayload);
+            }
 
             closeOptionModal();
             renderOptionVault();
-            markUnsaved("새 Option이 보관함에 추가되었습니다. '저장하기'를 눌러 확정하세요.");
+            markUnsaved(editOptId ? "Option이 수정되었습니다. '저장하기'를 눌러 확정하세요." : "새 Option이 보관함에 추가되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
         function insertOptionIntoDay(optId) {
