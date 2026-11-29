@@ -461,18 +461,28 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 no-print">
+                <select
+                    id="budget-category-input"
+                    aria-label="예산 카테고리 선택"
+                    class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-bold"
+                >
+                    <option value="식비·맛집">식비·맛집</option>
+                    <option value="교통·이동">교통·이동</option>
+                    <option value="투어·입장">투어·입장</option>
+                    <option value="쇼핑·기타">쇼핑·기타</option>
+                </select>
                 <input
                     id="budget-title-input"
                     type="text"
                     placeholder="항목명 (예: Sotto Mare 저녁 식사)"
-                    class="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm"
+                    class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm"
                 />
                 <input
                     id="budget-amount-input"
                     type="number"
                     step="0.01"
                     placeholder="금액 (USD)"
-                    class="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm"
+                    class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm"
                 />
                 <input
                     id="budget-note-input"
@@ -488,6 +498,12 @@
                     + 항목 추가
                 </button>
             </div>
+
+            <!-- 카테고리별 총 예산 요약 카드 -->
+            <div id="budget-category-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+
+            <!-- 카테고리 필터 탭 -->
+            <div id="budget-category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 no-print"></div>
 
             <div id="budget-items-container" class="space-y-2"></div>
         </section>
@@ -1355,7 +1371,6 @@
                     zoomControl: true
                 });
 
-                // API 키가 필요 없는 공개 지도 타일 소스 목록 (차단/오류 시 순차 폴백)
                 const tileProviders = [
                     {
                         url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -1560,11 +1575,11 @@
 
         function createDefaultBudgetItems() {
             return [
-                { id: "bud-1", title: "Sotto Mare 치오피노 저녁 식사 (2인)", amount: 135, note: "노스비치 인기 맛집 · 예약/대기 확인", checked: true },
-                { id: "bud-2", title: "Ferry Building & 피셔맨즈 워프 간식·식사", amount: 95, note: "클램차우더·베이커리·커피", checked: true },
-                { id: "bud-3", title: "Muni 3일 Visitor Passport (2인)", amount: 70, note: "$35/인 · 12/11~13 대중교통", checked: true },
-                { id: "bud-4", title: "요세미티 당일치기 투어/이동·점심 예산", amount: 260, note: "12/13 (일) 요세미티 일정", checked: true },
-                { id: "bud-5", title: "소살리토 페리 & 시내 우버/BART 예비비", amount: 120, note: "12/17 새벽 공항 이동 포함", checked: false }
+                { id: "bud-1", category: "식비·맛집", title: "Sotto Mare 치오피노 저녁 식사 (2인)", amount: 135, note: "노스비치 인기 맛집 · 예약/대기 확인", checked: true },
+                { id: "bud-2", category: "식비·맛집", title: "Ferry Building & 피셔맨즈 워프 간식·식사", amount: 95, note: "클램차우더·베이커리·커피", checked: true },
+                { id: "bud-3", category: "교통·이동", title: "Muni 3일 Visitor Passport (2인)", amount: 70, note: "$35/인 · 12/11~13 대중교통", checked: true },
+                { id: "bud-4", category: "투어·입장", title: "요세미티 당일치기 투어/이동·점심 예산", amount: 260, note: "12/13 (일) 요세미티 일정", checked: true },
+                { id: "bud-5", category: "쇼핑·기타", title: "소살리토 페리 & 시내 우버/BART 예비비", amount: 120, note: "12/17 새벽 공항 이동 포함", checked: false }
             ];
         }
 
@@ -2163,7 +2178,10 @@
                 "SFO → 유니언 스퀘어 BART/우버 이동 경로 비교",
                 "소살리토 페리 출발/귀환 시각표 캡처"
             ];
-            const nextText = samples[(window.state.logisticsNotes?.length || 0) % samples.length];
+            if (!Array.isArray(window.state.logisticsNotes)) {
+                window.state.logisticsNotes = [];
+            }
+            const nextText = samples[window.state.logisticsNotes.length % samples.length];
             window.state.logisticsNotes.push({
                 id: `log-${Date.now()}`,
                 text: nextText
@@ -2231,6 +2249,9 @@
                 showToast("추가할 준비물 내용을 입력해 주세요.");
                 return;
             }
+            if (!Array.isArray(window.state.checklist)) {
+                window.state.checklist = [];
+            }
             window.state.checklist.push({
                 id: `chk-${Date.now()}`,
                 text,
@@ -2247,6 +2268,31 @@
             markUnsaved("체크리스트 항목이 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
+        const BUDGET_CATEGORIES = ["식비·맛집", "교통·이동", "투어·입장", "쇼핑·기타"];
+        let activeBudgetCategoryFilter = "전체";
+
+        function normalizeBudgetCategory(rawCat, title = "", note = "") {
+            if (BUDGET_CATEGORIES.includes(rawCat)) return rawCat;
+            const text = `${title} ${note}`.toLowerCase();
+            if (/식사|맛집|치오피노|커피|베이커리|디너|점심|저녁|간식|클램차우더|식비/.test(text)) return "식비·맛집";
+            if (/교통|muni|bart|우버|uber|페리|ferry|패스|passport|clipper|공항/.test(text)) return "교통·이동";
+            if (/투어|입장|요세미티|yosemite|알카트라즈|티켓|학회|iedm/.test(text)) return "투어·입장";
+            return "쇼핑·기타";
+        }
+
+        function selectBudgetCategoryFilter(cat) {
+            activeBudgetCategoryFilter = BUDGET_CATEGORIES.includes(cat) || cat === "전체" ? cat : "전체";
+            renderBudget();
+        }
+
+        function changeBudgetItemCategory(itemId, nextCategory) {
+            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
+            if (!target) return;
+            target.category = normalizeBudgetCategory(nextCategory, target.title, target.note);
+            renderBudget();
+            markUnsaved("예산 항목 카테고리가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
         function toggleBudgetItem(itemId) {
             const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
             if (!target) return;
@@ -2258,11 +2304,18 @@
         function renderBudget() {
             const container = document.getElementById("budget-items-container");
             const summaryEl = document.getElementById("budget-total-summary");
+            const categorySummaryEl = document.getElementById("budget-category-summary");
+            const tabsEl = document.getElementById("budget-category-tabs");
             const rateInput = document.getElementById("exchange-rate-input");
             if (!container) return;
 
             const rate = Math.max(1, Number(rateInput?.value) || 1400);
-            const items = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
+            const rawItems = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
+            const items = rawItems.map((it) => ({
+                ...it,
+                category: normalizeBudgetCategory(it.category, it.title, it.note)
+            }));
+
             const checkedTotal = items
                 .filter((it) => it.checked !== false)
                 .reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
@@ -2272,17 +2325,85 @@
                 summaryEl.textContent = `선택 항목 총 예산: $${checkedTotal.toFixed(2)} (약 ₩${krwTotal})`;
             }
 
-            if (!items.length) {
-                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">등록된 예산 항목이 없습니다.</p>`;
+            // 카테고리별 총 예산(선택 항목 기준 + 전체 항목 기준 표시) 요약 카드
+            if (categorySummaryEl) {
+                categorySummaryEl.innerHTML = BUDGET_CATEGORIES.map((cat) => {
+                    const catItems = items.filter((it) => it.category === cat);
+                    const catCheckedUsd = catItems
+                        .filter((it) => it.checked !== false)
+                        .reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+                    const catAllUsd = catItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+                    const catKrw = Math.round(catCheckedUsd * rate).toLocaleString("ko-KR");
+                    const isSelectedFilter = activeBudgetCategoryFilter === cat;
+
+                    return `
+                        <button
+                            type="button"
+                            onclick="selectBudgetCategoryFilter('${escapeHtml(cat)}')"
+                            class="text-left p-3 rounded-xl border transition ${
+                                isSelectedFilter
+                                    ? "border-sf-terracotta bg-sf-terracotta/10 dark:bg-sf-terracotta/15"
+                                    : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700"
+                            }"
+                        >
+                            <div class="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                                <span>${escapeHtml(cat)}</span>
+                                <span>${catItems.length}건</span>
+                            </div>
+                            <div class="text-sm sm:text-base font-extrabold text-sf-navy dark:text-white mt-1">
+                                $${catCheckedUsd.toFixed(2)}
+                            </div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                                약 ₩${catKrw} · 전체 $${catAllUsd.toFixed(0)}
+                            </div>
+                        </button>
+                    `;
+                }).join("");
+            }
+
+            // 카테고리 필터 탭 렌더링
+            if (tabsEl) {
+                const filterTabs = ["전체", ...BUDGET_CATEGORIES];
+                tabsEl.innerHTML = filterTabs.map((tab) => {
+                    const isActive = activeBudgetCategoryFilter === tab;
+                    const count = tab === "전체"
+                        ? items.length
+                        : items.filter((it) => it.category === tab).length;
+                    return `
+                        <button
+                            type="button"
+                            onclick="selectBudgetCategoryFilter('${escapeHtml(tab)}')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 transition ${
+                                isActive
+                                    ? "bg-sf-navy text-white"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }"
+                        >
+                            ${escapeHtml(tab)} (${count})
+                        </button>
+                    `;
+                }).join("");
+            }
+
+            const visibleItems = activeBudgetCategoryFilter === "전체"
+                ? items
+                : items.filter((it) => it.category === activeBudgetCategoryFilter);
+
+            if (!visibleItems.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">선택한 카테고리에 등록된 예산 항목이 없습니다.</p>`;
                 return;
             }
 
-            container.innerHTML = items.map((item) => {
+            container.innerHTML = visibleItems.map((item) => {
                 const isChecked = item.checked !== false;
                 const amt = Number(item.amount) || 0;
                 const krwAmt = Math.round(amt * rate).toLocaleString("ko-KR");
+                const categorySelectHtml = BUDGET_CATEGORIES.map(
+                    (c) => `<option value="${escapeHtml(c)}" ${item.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`
+                ).join("");
+
                 return `
-                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3">
+                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <label class="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
                             <input
                                 type="checkbox"
@@ -2291,13 +2412,25 @@
                                 class="w-4 h-4 rounded accent-sf-terracotta shrink-0"
                             />
                             <div class="min-w-0">
-                                <div class="text-xs sm:text-sm font-extrabold ${isChecked ? "text-slate-900 dark:text-white" : "line-through text-slate-400"} truncate">
-                                    ${escapeHtml(item.title)}
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sf-bay/15 text-sf-bay shrink-0">
+                                        ${escapeHtml(item.category)}
+                                    </span>
+                                    <span class="text-xs sm:text-sm font-extrabold ${isChecked ? "text-slate-900 dark:text-white" : "line-through text-slate-400"} truncate">
+                                        ${escapeHtml(item.title)}
+                                    </span>
                                 </div>
-                                ${item.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(item.note)}</div>` : ""}
+                                ${item.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(item.note)}</div>` : ""}
                             </div>
                         </label>
-                        <div class="flex items-center gap-3 shrink-0">
+                        <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                            <select
+                                aria-label="항목 카테고리 변경"
+                                onchange="changeBudgetItemCategory('${escapeHtml(item.id)}', this.value)"
+                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold no-print"
+                            >
+                                ${categorySelectHtml}
+                            </select>
                             <div class="text-right">
                                 <div class="text-xs sm:text-sm font-extrabold text-sf-navy dark:text-white">$${amt.toFixed(2)}</div>
                                 <div class="text-[11px] text-slate-500">₩${krwAmt}</div>
@@ -2357,6 +2490,7 @@
         }
 
         function addBudgetItem() {
+            const catSelect = document.getElementById("budget-category-input");
             const titleInput = document.getElementById("budget-title-input");
             const amountInput = document.getElementById("budget-amount-input");
             const noteInput = document.getElementById("budget-note-input");
@@ -2367,8 +2501,14 @@
                 showToast("항목명과 금액(USD)을 입력해 주세요.");
                 return;
             }
+            const chosenCat = catSelect?.value;
+            const category = chosenCat && BUDGET_CATEGORIES.includes(chosenCat)
+                ? chosenCat
+                : normalizeBudgetCategory("", title, note);
+
             window.state.budgetItems.push({
                 id: `bud-${Date.now()}`,
+                category,
                 title,
                 amount,
                 note,
