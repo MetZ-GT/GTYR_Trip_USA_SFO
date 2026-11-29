@@ -109,7 +109,7 @@
                         2026.12.11 ~ 12.17
                     </span>
                     <span id="sync-status-pill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        로컬 저장 준비됨
+                        실시간 동기화 준비됨
                     </span>
                     <span id="last-saved-label" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         최종 저장: 방금 전
@@ -535,7 +535,7 @@
             </div>
             <div class="p-5 space-y-3.5 overflow-y-auto flex-1 text-xs sm:text-sm">
                 <p class="text-slate-600 dark:text-slate-300">
-                    고정 방 코드를 입력하고 <strong>저장하기</strong>를 누르면 현재 상태가 저장되고 주소창의 방 코드 파라미터(`?room=...`)와 동기화됩니다.
+                    고정 방 코드를 입력하고 <strong>방 연결 및 저장</strong> 또는 <strong>저장하기</strong>를 누르면 클라우드 공유 방과 로컬에 함께 저장되며, 같은 방 코드로 접속한 와이프 스마트폰에도 실시간으로 반영됩니다.
                 </p>
                 <div>
                     <label class="block text-xs font-bold mb-1">공유 방 코드</label>
@@ -550,13 +550,18 @@
                     <div class="font-bold">고정 공유 주소</div>
                     <div id="sync-share-url" class="break-all text-sf-bay font-semibold"></div>
                 </div>
-                <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
-                    <button type="button" onclick="closeSyncModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">
-                        닫기
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2">
+                    <button type="button" onclick="pullCloudNow(true)" class="px-3 py-2 rounded-xl border border-sf-bay text-sf-bay text-xs font-bold">
+                        지금 최신 불러오기
                     </button>
-                    <button type="button" onclick="applyRoomCodeAndSave()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
-                        방 연결 및 저장
-                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeSyncModal()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                            닫기
+                        </button>
+                        <button type="button" onclick="applyRoomCodeAndSave()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+                            방 연결 및 저장
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -668,6 +673,26 @@
 
     <script>
         const STORAGE_KEY = "sf_concierge_2026_leaflet_v1";
+        const CLOUD_SYNC_ENDPOINT = "https://kvdb.io/SF2026_Coupl3_Sync_v1/";
+        const SYNC_POLL_INTERVAL_MS = 5000;
+
+        let cloudSyncState = {
+            mode: "connecting", // "synced" | "local-only" | "connecting"
+            lastUpdatedTs: 0,
+            isSyncing: false,
+            pollTimer: null
+        };
+
+        function getSanitizedRoomKey(roomCode) {
+            const cleaned = String(roomCode || "SF2026-COUPLE")
+                .trim()
+                .replace(/[^A-Za-z0-9_-]/g, "_");
+            return `sf_concierge_2026_${cleaned || "SF2026_COUPLE"}`;
+        }
+
+        function getCloudRoomUrl(roomCode) {
+            return `${CLOUD_SYNC_ENDPOINT}${encodeURIComponent(getSanitizedRoomKey(roomCode))}`;
+        }
 
         let toastTimer = null;
         function showToast(message) {
@@ -713,41 +738,43 @@
         function createInitialSchedule() {
             return {
                 "12/11 (금)": [
-                    { id: "d1-1", time: "09:45 ~ 11:30", title: "SFO 도착 및 입국심사", location: "SFO 국제공항", lat: 37.6213, lng: -122.3790, track: "both", desc: "BART 또는 우버로 시내 이동" },
-                    { id: "d1-2", time: "12:30 ~ 14:00", title: "호텔 체크인 & 짐 보관", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "유니언 스퀘어 인근" },
-                    { id: "d1-3", time: "15:00 ~ 18:30", title: "엠바카데로 & 페리빌딩 산책", location: "Ferry Building Marketplace", lat: 37.7955, lng: -122.3937, track: "both", desc: "베이 뷰 및 간식 탐방" }
+                    { id: "d1-1", time: "09:45 ~ 11:30", title: "SFO 도착 및 입국심사", location: "SFO 국제공항", lat: 37.6213, lng: -122.3790, track: "both", desc: "BART 또는 우버로 유니언 스퀘어 숙소 이동" },
+                    { id: "d1-2", time: "12:00 ~ 13:30", title: "호텔 체크인 & 짐 보관", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "345 Stockton St · 얼리 체크인/짐 보관 확인" },
+                    { id: "d1-3", time: "14:00 ~ 16:00", title: "유니언 스퀘어 & 파월 케이블카 주변 산책", location: "Union Square", lat: 37.7879, lng: -122.4074, track: "both", desc: "시차 적응 및 환전/교통카드 세팅" },
+                    { id: "d1-4", time: "16:30 ~ 20:00", title: "엠바카데로 & 페리빌딩 저녁 식사", location: "Ferry Building Marketplace", lat: 37.7955, lng: -122.3937, track: "both", desc: "베이 뷰 산책 및 저녁 식사" }
                 ],
                 "12/12 (토)": [
-                    { id: "d2-1", time: "09:30 ~ 11:30", title: "금문교 뷰포인트 & 크리시 필드", location: "Golden Gate Bridge", lat: 37.8199, lng: -122.4783, track: "both", desc: "바닷바람 대비 외투 필수" },
-                    { id: "d2-2", time: "12:00 ~ 14:00", title: "프레시디오 산책", location: "Crissy Field / Presidio", lat: 37.8041, lng: -122.4650, track: "both", desc: "해안 산책로 이동" },
-                    { id: "d2-3", time: "15:00 ~ 19:30", title: "피셔맨즈 워프 & 피어 39", location: "Pier 39 / Fisherman's Wharf", lat: 37.8087, lng: -122.4098, track: "both", desc: "씨푸드 디너 및 부두 산책" }
+                    { id: "d2-1", time: "09:00 ~ 11:30", title: "금문교 뷰포인트 & 크리시 필드", location: "Golden Gate Bridge", lat: 37.8199, lng: -122.4783, track: "both", desc: "바닷바람 대비 방한 외투 필수" },
+                    { id: "d2-2", time: "11:45 ~ 13:45", title: "프레시디오 해안 산책 & 점심", location: "Crissy Field / Presidio", lat: 37.8041, lng: -122.4650, track: "both", desc: "프레시디오 트레일 및 인근 식사" },
+                    { id: "d2-3", time: "14:15 ~ 17:00", title: "피셔맨즈 워프 & 피어 39", location: "Pier 39 / Fisherman's Wharf", lat: 37.8087, lng: -122.4098, track: "both", desc: "바다사자 구경·부두 산책·클램차우더" },
+                    { id: "d2-4", time: "18:00 ~ 20:30", title: "노스비치 치오피노 디너", location: "North Beach (Sotto Mare)", lat: 37.7998, lng: -122.4083, track: "both", desc: "Sotto Mare 등 노스비치 저녁 식사" }
                 ],
                 "12/13 (일)": [
-                    { id: "d3-1", time: "06:30 ~ 10:30", title: "요세미티 국립공원 이동 (당일치기)", location: "Tunnel View (Yosemite)", lat: 37.7157, lng: -119.6774, track: "both", desc: "이른 출발로 당일치기 왕복 동선 확보" },
-                    { id: "d3-2", time: "10:30 ~ 15:30", title: "요세미티 밸리 & 엘 캐피탄·하프돔 조망", location: "El Capitan & Half Dome Meadow", lat: 37.7344, lng: -119.6378, track: "both", desc: "점심 도시락·밸리 산책 및 포토스팟" },
-                    { id: "d3-3", time: "15:30 ~ 20:00", title: "샌프란시스코 복귀 & 시내 저녁", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "왕복 이동 후 숙소 복귀 및 휴식" }
+                    { id: "d3-1", time: "06:30 ~ 10:30", title: "요세미티 국립공원 이동 (당일치기)", location: "Tunnel View (Yosemite)", lat: 37.7157, lng: -119.6774, track: "both", desc: "터널 뷰 포인트 도착 · 이른 출발로 왕복 동선 확보" },
+                    { id: "d3-2", time: "10:30 ~ 15:30", title: "요세미티 밸리 & 엘 캐피탄·하프돔 조망", location: "El Capitan & Half Dome Meadow", lat: 37.7344, lng: -119.6378, track: "both", desc: "밸리 산책, 점심 식사 및 대표 포토스팟" },
+                    { id: "d3-3", time: "15:30 ~ 20:00", title: "샌프란시스코 복귀 & 숙소 휴식", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "왕복 이동 후 복귀 및 휴식" }
                 ],
                 "12/14 (월)": [
-                    { id: "d4-1", time: "08:30 ~ 09:00", title: "숙소 출발 & 아침 이동", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "공통 시작 지점" },
-                    { id: "d4-2me", time: "09:30 ~ 17:30", title: "IEDM 2026 학회 참석 (내 일정)", location: "Moscone Center (IEDM)", lat: 37.7842, lng: -122.4016, track: "me", desc: "모스콘 센터 세션 참석" },
-                    { id: "d4-2wife", time: "10:00 ~ 17:00", title: "페리빌딩 & 워터프론트 자유일정 (와이프)", location: "Ferry Building Marketplace", lat: 37.7955, lng: -122.3937, track: "wife", desc: "와이프 단독 동선" },
-                    { id: "d4-3", time: "18:30 ~ 21:00", title: "저녁 합류 & 식사", location: "Union Square", lat: 37.7879, lng: -122.4074, track: "both", desc: "일정 종료 후 합류" }
+                    { id: "d4-1", time: "08:30 ~ 09:00", title: "숙소 출발 & 모스콘 센터 이동", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "공통 시작 지점" },
+                    { id: "d4-2me", time: "09:15 ~ 17:30", title: "IEDM 2026 학회 참석 (내 일정)", location: "Moscone Center (IEDM)", lat: 37.7842, lng: -122.4016, track: "me", desc: "모스콘 센터 키노트·기술 세션 참석" },
+                    { id: "d4-2wife", time: "09:30 ~ 17:30", title: "페리빌딩 & 엠바카데로 산책 (와이프)", location: "Ferry Building Marketplace", lat: 37.7955, lng: -122.3937, track: "wife", desc: "와이프 단독 동선 · 마켓·카페·쇼핑" },
+                    { id: "d4-3", time: "18:30 ~ 21:00", title: "저녁 합류 & 유니언 스퀘어 디너", location: "Union Square", lat: 37.7879, lng: -122.4074, track: "both", desc: "일정 종료 후 합류" }
                 ],
                 "12/15 (화)": [
                     { id: "d5-1", time: "08:30 ~ 09:00", title: "숙소 출발", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "공통 시작 지점" },
-                    { id: "d5-2me", time: "09:30 ~ 17:30", title: "IEDM 2026 학회 세션 (내 일정)", location: "Moscone Center (IEDM)", lat: 37.7842, lng: -122.4016, track: "me", desc: "포스터·구두 발표 세션" },
-                    { id: "d5-2wife", time: "10:30 ~ 17:00", title: "골든게이트 파크 & 시내 산책 (와이프)", location: "Golden Gate Park", lat: 37.7694, lng: -122.4862, track: "wife", desc: "와이프 단독 동선" },
-                    { id: "d5-3", time: "18:30 ~ 21:00", title: "저녁 합류", location: "North Beach (Sotto Mare)", lat: 37.7998, lng: -122.4083, track: "both", desc: "노스비치 합류 디너" }
+                    { id: "d5-2me", time: "09:15 ~ 17:30", title: "IEDM 2026 학회 세션 (내 일정)", location: "Moscone Center (IEDM)", lat: 37.7842, lng: -122.4016, track: "me", desc: "포스터·구두 발표 및 네트워킹" },
+                    { id: "d5-2wife", time: "10:00 ~ 17:00", title: "골든게이트 파크 & 시내 산책 (와이프)", location: "Golden Gate Park", lat: 37.7694, lng: -122.4862, track: "wife", desc: "와이프 단독 동선 · 파크 및 시내 탐방" },
+                    { id: "d5-3", time: "18:30 ~ 21:00", title: "저녁 합류 & 노스비치 식사", location: "North Beach (Sotto Mare)", lat: 37.7998, lng: -122.4083, track: "both", desc: "공통 저녁 식사" }
                 ],
                 "12/16 (수)": [
                     { id: "d6-1", time: "08:30 ~ 09:00", title: "숙소 출발", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "공통 시작 지점" },
-                    { id: "d6-2me", time: "09:30 ~ 16:30", title: "IEDM 2026 마지막 날 (내 일정)", location: "Moscone Center (IEDM)", lat: 37.7842, lng: -122.4016, track: "me", desc: "학회 마무리 일정" },
-                    { id: "d6-2wife", time: "10:00 ~ 16:30", title: "소살리토 페리 & 마을 산책 (와이프)", location: "Sausalito Ferry Pier", lat: 37.8544, lng: -122.4786, track: "wife", desc: "와이프 단독 동선" },
-                    { id: "d6-3", time: "18:00 ~ 20:30", title: "마지막 밤 디너 & 짐 정리", location: "Pier 39 / Fisherman's Wharf", lat: 37.8087, lng: -122.4098, track: "both", desc: "새벽 공항 이동 대비 일찍 귀환" }
+                    { id: "d6-2me", time: "09:15 ~ 16:30", title: "IEDM 2026 마지막 날 (내 일정)", location: "Moscone Center (IEDM)", lat: 37.7842, lng: -122.4016, track: "me", desc: "학회 마무리 세션 참석" },
+                    { id: "d6-2wife", time: "10:00 ~ 16:30", title: "소살리토 페리 & 워터프론트 산책 (와이프)", location: "Sausalito Ferry Pier", lat: 37.8544, lng: -122.4786, track: "wife", desc: "와이프 단독 동선 · 페리 이동 및 마을 산책" },
+                    { id: "d6-3", time: "18:00 ~ 20:30", title: "마지막 밤 디너 & 짐 정리", location: "Pier 39 / Fisherman's Wharf", lat: 37.8087, lng: -122.4098, track: "both", desc: "새벽 공항 이동 대비 일찍 복귀 및 패킹" }
                 ],
                 "12/17 (목)": [
-                    { id: "d7-1", time: "03:30 ~ 04:15", title: "호텔 출발 → SFO 공항 이동", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "06:00 출발편 대비 여유 이동" },
-                    { id: "d7-2", time: "04:15 ~ 06:00", title: "SFO 수속·보안검색 및 탑승", location: "SFO 국제공항", lat: 37.6213, lng: -122.3790, track: "both", desc: "귀국편 탑승" }
+                    { id: "d7-1", time: "03:30 ~ 04:15", title: "호텔 출발 → SFO 공항 이동", location: "Grand Hyatt Union Square", lat: 37.7894, lng: -122.4076, track: "both", desc: "06:00 출발편 대비 03:30 출발 권장" },
+                    { id: "d7-2", time: "04:15 ~ 06:00", title: "SFO 출국 수속·보안검색 및 탑승", location: "SFO 국제공항", lat: 37.6213, lng: -122.3790, track: "both", desc: "귀국편 탑승" }
                 ]
             };
         }
@@ -1319,319 +1346,732 @@
                             </div>
                         </div>
                     `,
-                    iconSize: [120, 52],
-                    iconAnchor: [60, 26]
+                    iconSize: [120, 48],
+                    iconAnchor: [60, 24]
                 });
 
-                L.marker(pt, { icon })
-                    .bindPopup(`<strong>[${escapeHtml(it.seqLabel)}] ${escapeHtml(it.title)}</strong><br/>${escapeHtml(it.time || "")} · ${escapeHtml(it.location || "")}`)
-                    .addTo(markerLayerGroup);
+                const marker = L.marker(pt, { icon }).addTo(markerLayerGroup);
+                marker.bindPopup(`
+                    <div class="text-xs space-y-1">
+                        <div class="font-extrabold">${escapeHtml(it.seqLabel)}. ${escapeHtml(it.title)}</div>
+                        <div class="text-slate-600">${escapeHtml(it.time || "")} · ${escapeHtml(it.location || "")}</div>
+                        ${it.desc ? `<div class="text-slate-500">${escapeHtml(it.desc)}</div>` : ""}
+                    </div>
+                `);
             });
 
             if (bounds.length === 1) {
                 leafletMap.setView(bounds[0], 13);
             } else if (bounds.length > 1) {
-                leafletMap.fitBounds(bounds, { padding: [36, 36] });
-            } else {
-                leafletMap.setView([37.795, -122.425], 12);
+                leafletMap.fitBounds(bounds, { padding: [32, 32] });
             }
+        }
+
+        function createDefaultChecklist() {
+            return [
+                { id: "chk-1", text: "여권 (유효기간 6개월 이상 확인 및 사본 보관)", done: false },
+                { id: "chk-2", text: "ESTA 비자 승인 확인 및 캡처본 저장", done: true },
+                { id: "chk-3", text: "해외여행자 보험 가입 (의료비·항공지연 보장 확인)", done: false },
+                { id: "chk-4", text: "미국 로밍 / eSIM / US 유심 개통 및 앱 확인", done: false },
+                { id: "chk-5", text: "인기 식당(Sotto Mare 등) 및 12/17 새벽 03:30 이동 예약 확인", done: false },
+                { id: "chk-6", text: "MuniMobile 3일 패스 / Clipper 카드 / 페리 이용 계획 점검", done: false },
+                { id: "chk-7", text: "비상약(감기약·해열제·멀미약·소화제·밴드) 및 영문 처방 메모", done: false },
+                { id: "chk-8", text: "투어·액티비티 바우처 및 미팅 장소/시간 정리", done: false },
+                { id: "chk-9", text: "해외결제 카드 2장 이상 분산 소지 및 소액 USD 현금 준비", done: false },
+                { id: "chk-10", text: "미국형 110V 어댑터, 보조배터리 및 IEDM 2026 학회 준비물", done: false },
+                { id: "chk-11", text: "12월 샌프란시스코 방한 레이어드 외투·워킹화·보습 세면도구", done: false },
+                { id: "chk-12", text: "모바일 탑승권 확인 및 가족 공유용 일정·숙소 링크 전달", done: false }
+            ];
+        }
+
+        function createDefaultBudgetItems() {
+            return [
+                { id: "bud-1", title: "Sotto Mare 치오피노 저녁 식사 (2인)", amount: 135, note: "노스비치 인기 맛집 · 예약/대기 확인", checked: true },
+                { id: "bud-2", title: "Ferry Building & 피셔맨즈 워프 간식·식사", amount: 95, note: "클램차우더·베이커리·커피", checked: true },
+                { id: "bud-3", title: "Muni 3일 Visitor Passport (2인)", amount: 70, note: "$35/인 · 12/11~13 대중교통", checked: true },
+                { id: "bud-4", title: "요세미티 당일치기 투어/이동·점심 예산", amount: 260, note: "12/13 (일) 요세미티 일정", checked: true },
+                { id: "bud-5", title: "소살리토 페리 & 시내 우버/BART 예비비", amount: 120, note: "12/17 새벽 공항 이동 포함", checked: false }
+            ];
+        }
+
+        function createDefaultLogisticsNotes() {
+            return [
+                { id: "log-1", text: "12/11 (금) 09:45 SFO 도착 후 유니언 스퀘어 숙소 이동" },
+                { id: "log-2", text: "12/17 (목) 06:00 출발편 대비 03:30 숙소 출발 권장" }
+            ];
+        }
+
+        function createDefaultOptions() {
+            return [
+                {
+                    id: "opt-sun-1",
+                    title: "[구 12/13 일정] 소살리토 페리 & 해안 산책",
+                    time: "10:00 ~ 13:00",
+                    track: "both",
+                    location: "Sausalito Ferry Pier",
+                    lat: 37.8544,
+                    lng: -122.4786,
+                    desc: "12/13 요세미티 당일치기 일정 전환으로 Option 보관함 이동"
+                },
+                {
+                    id: "opt-sun-2",
+                    title: "[구 12/13 일정] 골든게이트 파크 & 뮤지엄 산책",
+                    time: "13:30 ~ 16:30",
+                    track: "both",
+                    location: "Golden Gate Park",
+                    lat: 37.7694,
+                    lng: -122.4862,
+                    desc: "12/13 요세미티 당일치기 일정 전환으로 Option 보관함 이동"
+                },
+                {
+                    id: "opt-sun-3",
+                    title: "[구 12/13 일정] 차이나타운 & 노스비치 저녁 코스",
+                    time: "17:00 ~ 20:00",
+                    track: "both",
+                    location: "North Beach (Sotto Mare)",
+                    lat: 37.7998,
+                    lng: -122.4083,
+                    desc: "12/13 요세미티 당일치기 일정 전환으로 Option 보관함 이동"
+                },
+                {
+                    id: "opt-def-1",
+                    title: "트윈 픽스 & 시내 야경 스팟",
+                    time: "16:30 ~ 18:30",
+                    track: "both",
+                    location: "Union Square",
+                    lat: 37.7879,
+                    lng: -122.4074,
+                    desc: "날씨 맑을 때 대체/추가 옵션으로 활용"
+                },
+                {
+                    id: "opt-def-2",
+                    title: "페리빌딩 스페셜티 커피 & 베이커리 투어",
+                    time: "09:30 ~ 11:00",
+                    track: "wife",
+                    location: "Ferry Building Marketplace",
+                    lat: 37.7955,
+                    lng: -122.3937,
+                    desc: "여유로운 아침 산책 및 디저트 코스"
+                }
+            ];
         }
 
         function createDefaultState() {
+            let roomFromUrl = "SF2026-COUPLE";
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const qRoom = (params.get("room") || "").trim();
+                if (qRoom) roomFromUrl = qRoom;
+            } catch (_) {
+                // 무시
+            }
             return {
-                roomCode: "SF2026-COUPLE",
-                activeTab: "schedule",
+                roomCode: roomFromUrl,
                 selectedDay: "12/11 (금)",
+                activeTab: "schedule",
                 mapZoom: 1,
-                lastSavedAt: "방금 전",
                 schedule: createInitialSchedule(),
-                options: [
-                    {
-                        id: "opt-sun-prev-1",
-                        title: "알카트라즈 섬 & 피어 33 투어 (기존 12/13 일정)",
-                        time: "09:00 ~ 12:30",
-                        track: "both",
-                        location: "Pier 33 / Alcatraz Landing",
-                        lat: 37.8061,
-                        lng: -122.4048,
-                        desc: "요세미티 당일치기 일정으로 변경되며 Option 보관함으로 이동된 기존 일요일 일정"
-                    },
-                    {
-                        id: "opt-sun-prev-2",
-                        title: "노스비치 & 차이나타운 산책 (기존 12/13 일정)",
-                        time: "13:00 ~ 16:00",
-                        track: "both",
-                        location: "North Beach (Sotto Mare)",
-                        lat: 37.7998,
-                        lng: -122.4083,
-                        desc: "요세미티 당일치기 일정으로 변경되며 Option 보관함으로 이동된 기존 일요일 일정"
-                    },
-                    {
-                        id: "opt-sun-prev-3",
-                        title: "트윈 픽스 야경 & 시내 저녁 (기존 12/13 일정)",
-                        time: "17:00 ~ 20:30",
-                        track: "both",
-                        location: "Union Square",
-                        lat: 37.7879,
-                        lng: -122.4074,
-                        desc: "요세미티 당일치기 일정으로 변경되며 Option 보관함으로 이동된 기존 일요일 일정"
-                    },
-                    {
-                        id: "opt-1",
-                        title: "골든게이트 파크 일본정원 산책",
-                        time: "15:00 ~ 16:30",
-                        track: "both",
-                        location: "Golden Gate Park",
-                        lat: 37.7694,
-                        lng: -122.4862,
-                        desc: "날씨 좋을 때 추가하기 좋은 옵션"
-                    },
-                    {
-                        id: "opt-2",
-                        title: "소살리토 페리 왕복 & 베이 뷰",
-                        time: "11:00 ~ 15:00",
-                        track: "wife",
-                        location: "Sausalito Ferry Pier",
-                        lat: 37.8544,
-                        lng: -122.4786,
-                        desc: "페리 탑승 시간 확인 필요"
-                    }
-                ],
-                logisticsNotes: [
-                    { id: "log-1", text: "12/11~13 3일 Muni Visitor Passport ($35/인) 사전 구매 검토" },
-                    { id: "log-2", text: "12/17 06:00 출발편 대비 03:30 호텔 출발 차량 예약 확인" }
-                ],
-                checklist: [
-                    { id: "chk-1", text: "여권 (유효기간 6개월 이상 확인 및 사본 보관)", done: false },
-                    { id: "chk-2", text: "ESTA 비자 승인 확인 및 캡처 보관", done: true },
-                    { id: "chk-3", text: "해외 여행자 보험 가입 (의료비 보장 한도 확인)", done: false },
-                    { id: "chk-4", text: "미국 로밍 / eSIM / US 유심 개통 준비", done: false },
-                    { id: "chk-5", text: "요세미티 당일치기(12/13) & 인기 식당 사전 예약 확인", done: false },
-                    { id: "chk-6", text: "MuniMobile / Clipper 카드 / 대중교통 패스 준비", done: false },
-                    { id: "chk-7", text: "비상약(감기·해열·소화·멀미약·밴드) 및 영문 상비약 메모", done: false },
-                    { id: "chk-8", text: "12월 샌프란시스코 방한 외투·워킹화 & IEDM 2026 준비물", done: false },
-                    { id: "chk-9", text: "해외결제 카드 2장 이상 분산 소지 & 소액 현금(USD $1/$5) 준비", done: false },
-                    { id: "chk-10", text: "미국 110V 어댑터(A타입)·멀티탭·보조배터리 기내 반입 확인", done: false },
-                    { id: "chk-11", text: "건조한 기후 대비 립밤·핸드크림·보습제 및 개인 세면도구", done: false },
-                    { id: "chk-12", text: "항공 온라인 체크인(12/17 06:00 출발) & 가족 공유용 일정·숙소 정보", done: false }
-                ],
-                budgetItems: [
-                    { id: "bud-1", title: "3일 Muni Passport (2인)", amount: 70, note: "시내 대중교통 패스", checked: true },
-                    { id: "bud-2", title: "요세미티 국립공원 당일치기 투어 (2인)", amount: 280, note: "12/13 (일) 투어/입장·이동 예산", checked: true },
-                    { id: "bud-3", title: "Sotto Mare 저녁 식사 (맛집 메모)", amount: 110, note: "North Beach · 치오피노 & 해산물 파스타", checked: true },
-                    { id: "bud-4", title: "Ferry Building Marketplace 점심·간식 (맛집 메모)", amount: 55, note: "Embarcadero · 점심·커피·베이커리", checked: true },
-                    { id: "bud-5", title: "Hog Island Oyster Co. 디너 (맛집 메모)", amount: 95, note: "Ferry Building · 신선한 굴 & 베이 전망", checked: false },
-                    { id: "bud-6", title: "식사 및 카페 예비 예산", amount: 240, note: "추가 식사·간식 여유분", checked: true }
-                ]
+                options: createDefaultOptions(),
+                checklist: createDefaultChecklist(),
+                budgetItems: createDefaultBudgetItems(),
+                logisticsNotes: createDefaultLogisticsNotes(),
+                updatedAt: Date.now()
             };
         }
 
-        function normalizeState(raw) {
-            const base = createDefaultState();
-            if (!raw || typeof raw !== "object") return base;
-
-            const urlParams = new URLSearchParams(window.location.search || "");
-            const roomFromUrl = (urlParams.get("room") || "").trim();
-            const roomCode = roomFromUrl || (typeof raw.roomCode === "string" && raw.roomCode.trim()) || base.roomCode;
-
-            const schedule = raw.schedule && typeof raw.schedule === "object"
-                ? { ...createInitialSchedule(), ...raw.schedule }
-                : createInitialSchedule();
-
-            const validDays = DAYS_META.map((d) => d.day);
-            const selectedDay = validDays.includes(raw.selectedDay) ? raw.selectedDay : base.selectedDay;
-            const validTabs = ["schedule", "budget", "checklist", "logistics"];
-            const activeTab = validTabs.includes(raw.activeTab) ? raw.activeTab : "schedule";
-
-            const normalizedChecklist = Array.isArray(raw.checklist) && raw.checklist.length >= 12
-                ? raw.checklist
-                : base.checklist.map((defItem, idx) => {
-                    const existing = Array.isArray(raw.checklist) ? raw.checklist[idx] : null;
-                    return existing ? { ...defItem, done: Boolean(existing.done), text: existing.text || defItem.text } : defItem;
-                });
-
-            const rawBudget = Array.isArray(raw.budgetItems) ? raw.budgetItems : base.budgetItems;
-            const normalizedBudget = rawBudget.map((b) => ({
-                id: b.id || `bud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                title: b.title || b.name || "예산 항목",
-                amount: Number(b.amount) || 0,
-                note: b.note || (b.area ? `${b.area} 맛집 메모` : ""),
-                checked: typeof b.checked === "boolean" ? b.checked : true
-            }));
-
-            const rawOptions = Array.isArray(raw.options) ? raw.options : base.options;
-            const sundayPrevIds = ["opt-sun-prev-1", "opt-sun-prev-2", "opt-sun-prev-3"];
-            const mergedOptions = [...rawOptions];
-            sundayPrevIds.forEach((prevId) => {
-                if (!mergedOptions.some((o) => o && o.id === prevId)) {
-                    const fallbackOpt = base.options.find((o) => o.id === prevId);
-                    if (fallbackOpt) mergedOptions.unshift(fallbackOpt);
-                }
-            });
-
-            return {
-                ...base,
-                roomCode,
-                activeTab,
-                selectedDay,
-                mapZoom: typeof raw.mapZoom === "number" && !Number.isNaN(raw.mapZoom)
-                    ? Math.max(0.7, Math.min(2.4, raw.mapZoom))
-                    : 1,
-                lastSavedAt: typeof raw.lastSavedAt === "string" ? raw.lastSavedAt : base.lastSavedAt,
-                schedule,
-                options: mergedOptions,
-                logisticsNotes: Array.isArray(raw.logisticsNotes) ? raw.logisticsNotes : base.logisticsNotes,
-                checklist: normalizedChecklist,
-                budgetItems: normalizedBudget
-            };
-        }
-
-        let hasUnsavedChanges = false;
-
-        function markUnsaved(message = null) {
-            hasUnsavedChanges = true;
-            updateSaveMetaUi();
-            if (message) showToast(message);
-        }
-
-        function updateSaveMetaUi() {
+        function updateSavedStatusUI(statusText, isUnsaved = false) {
             const pill = document.getElementById("sync-status-pill");
             const savedLabel = document.getElementById("last-saved-label");
             const roomCode = window.state?.roomCode || "SF2026-COUPLE";
+
             if (pill) {
-                pill.textContent = hasUnsavedChanges ? `방 코드: ${roomCode} · 미저장` : `방 코드: ${roomCode}`;
+                if (isUnsaved) {
+                    pill.textContent = `미저장 변경사항 (${roomCode})`;
+                    pill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+                } else if (cloudSyncState.mode === "synced") {
+                    pill.textContent = `실시간 동기화 연결됨 (${roomCode})`;
+                    pill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
+                } else {
+                    pill.textContent = `로컬 저장 모드 (${roomCode})`;
+                    pill.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300";
+                }
             }
             if (savedLabel) {
-                savedLabel.textContent = hasUnsavedChanges
-                    ? `수정됨 (저장하기 필요) · 최종 저장: ${window.state?.lastSavedAt || "방금 전"}`
-                    : `최종 저장: ${window.state?.lastSavedAt || "방금 전"}`;
+                const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                savedLabel.textContent = statusText || `최종 저장: ${nowStr}`;
             }
         }
 
-        function saveState(customTimeText = null) {
-            try {
-                if (!window.state) window.state = createDefaultState();
-                const now = new Date();
-                const timeStr = customTimeText || now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-                window.state.lastSavedAt = timeStr;
-                const serialized = JSON.stringify(window.state);
-                try {
-                    localStorage.setItem(STORAGE_KEY, serialized);
-                } catch (_) {
-                    try {
-                        sessionStorage.setItem(STORAGE_KEY, serialized);
-                    } catch (_) {
-                        window.name = `SF_STATE:${serialized.slice(0, 120000)}`;
+        function markUnsaved(msg) {
+            updateSavedStatusUI("저장 대기 중 (미저장)", true);
+            if (msg) showToast(msg);
+        }
+
+        function normalizeStateShape(raw) {
+            const base = createDefaultState();
+            if (!raw || typeof raw !== "object") return base;
+            const mergedSchedule = createInitialSchedule();
+            if (raw.schedule && typeof raw.schedule === "object") {
+                DAYS_META.forEach((d) => {
+                    if (Array.isArray(raw.schedule[d.day])) {
+                        mergedSchedule[d.day] = raw.schedule[d.day];
                     }
-                }
-                hasUnsavedChanges = false;
-                updateSaveMetaUi();
-                return true;
-            } catch (err) {
-                console.warn("saveState fallback:", err);
-                return false;
+                });
+            }
+            return {
+                ...base,
+                ...raw,
+                roomCode: String(raw.roomCode || base.roomCode).trim() || "SF2026-COUPLE",
+                selectedDay: DAYS_META.some((d) => d.day === raw.selectedDay) ? raw.selectedDay : base.selectedDay,
+                activeTab: ["schedule", "budget", "checklist", "logistics"].includes(raw.activeTab) ? raw.activeTab : "schedule",
+                mapZoom: typeof raw.mapZoom === "number" && !Number.isNaN(raw.mapZoom) ? raw.mapZoom : 1,
+                schedule: mergedSchedule,
+                options: Array.isArray(raw.options) ? raw.options : base.options,
+                checklist: Array.isArray(raw.checklist) && raw.checklist.length ? raw.checklist : base.checklist,
+                budgetItems: Array.isArray(raw.budgetItems) ? raw.budgetItems : base.budgetItems,
+                logisticsNotes: Array.isArray(raw.logisticsNotes) ? raw.logisticsNotes : base.logisticsNotes,
+                updatedAt: Number(raw.updatedAt) || Date.now()
+            };
+        }
+
+        function saveStateToLocal(st) {
+            try {
+                const payload = JSON.stringify(st);
+                localStorage.setItem(STORAGE_KEY, payload);
+                localStorage.setItem(getSanitizedRoomKey(st.roomCode), payload);
+                sessionStorage.setItem(STORAGE_KEY, payload);
+            } catch (_) {
+                // 스토리지 용량 또는 보안 제한 무시
             }
         }
 
         function loadState() {
+            const fallback = createDefaultState();
+            let parsed = null;
             try {
-                let rawText = null;
-                try {
-                    rawText = localStorage.getItem(STORAGE_KEY);
-                } catch (_) {
-                    rawText = null;
-                }
-                if (!rawText) {
-                    try {
-                        rawText = sessionStorage.getItem(STORAGE_KEY);
-                    } catch (_) {
-                        rawText = null;
-                    }
-                }
-                if (!rawText && typeof window.name === "string" && window.name.startsWith("SF_STATE:")) {
-                    rawText = window.name.slice("SF_STATE:".length);
-                }
-                const parsed = rawText ? JSON.parse(rawText) : null;
-                window.state = normalizeState(parsed);
-            } catch (err) {
-                console.warn("loadState recovered to default state:", err);
-                window.state = createDefaultState();
+                const fromRoom = localStorage.getItem(getSanitizedRoomKey(fallback.roomCode));
+                const fromMain = localStorage.getItem(STORAGE_KEY);
+                const fromSess = sessionStorage.getItem(STORAGE_KEY);
+                const rawStr = fromRoom || fromMain || fromSess;
+                if (rawStr) parsed = JSON.parse(rawStr);
+            } catch (_) {
+                parsed = null;
             }
-            hasUnsavedChanges = false;
-            updateSaveMetaUi();
+            window.state = normalizeStateShape(parsed);
+            cloudSyncState.lastUpdatedTs = window.state.updatedAt || 0;
+            updateSavedStatusUI();
         }
 
-        function saveAndSync(notify = true) {
-            const ok = saveState();
-            if (notify) {
-                showToast(ok ? "모든 수정 사항이 저장되었습니다." : "저장 중 문제가 발생해 기본 상태로 복구했습니다.");
+        async function saveAndSync(showFeedback = false) {
+            if (!window.state) window.state = createDefaultState();
+            window.state.updatedAt = Date.now();
+            saveStateToLocal(window.state);
+            cloudSyncState.lastUpdatedTs = window.state.updatedAt;
+
+            try {
+                cloudSyncState.isSyncing = true;
+                const res = await fetch(getCloudRoomUrl(window.state.roomCode), {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(window.state)
+                });
+                if (res.ok) {
+                    cloudSyncState.mode = "synced";
+                } else {
+                    cloudSyncState.mode = "local-only";
+                }
+            } catch (_) {
+                cloudSyncState.mode = "local-only";
+            } finally {
+                cloudSyncState.isSyncing = false;
+            }
+
+            updateSavedStatusUI(undefined, false);
+            if (showFeedback) {
+                showToast(
+                    cloudSyncState.mode === "synced"
+                        ? `"${window.state.roomCode}" 방에 저장 및 동기화 완료!`
+                        : "기기에 저장되었습니다. (네트워크 상태에 따라 추후 자동 동기화)"
+                );
             }
         }
 
-        function selectDay(dayStr) {
-            if (!window.state.schedule[dayStr]) return;
-            window.state.selectedDay = dayStr;
+        function rerenderAllViews() {
             renderDayStrip();
             renderScheduleList();
             renderOptionVault();
-            renderMap();
-            markUnsaved();
+            renderBudget();
+            renderChecklist();
+            renderLogistics();
+            if ((window.state?.activeTab || "schedule") === "schedule") {
+                renderMap();
+            }
         }
 
-        function resetScheduleToDefault() {
-            const defaults = createDefaultState();
-            window.state.schedule = createInitialSchedule();
-            window.state.options = defaults.options;
+        async function pullCloudNow(showFeedback = false) {
+            if (!window.state || cloudSyncState.isSyncing) return false;
+            try {
+                cloudSyncState.isSyncing = true;
+                const res = await fetch(`${getCloudRoomUrl(window.state.roomCode)}?t=${Date.now()}`, {
+                    cache: "no-store"
+                });
+                if (!res.ok) {
+                    if (showFeedback) showToast("아직 공유 방에 저장된 최신 데이터가 없습니다.");
+                    return false;
+                }
+                const remoteRaw = await res.json();
+                const remoteState = normalizeStateShape(remoteRaw);
+                cloudSyncState.mode = "synced";
+
+                if ((remoteState.updatedAt || 0) > (cloudSyncState.lastUpdatedTs || 0)) {
+                    window.state = remoteState;
+                    cloudSyncState.lastUpdatedTs = remoteState.updatedAt || Date.now();
+                    saveStateToLocal(window.state);
+                    rerenderAllViews();
+                    updateSavedStatusUI(undefined, false);
+                    if (showFeedback) showToast("상대 기기의 최신 변경사항을 반영했습니다.");
+                    return true;
+                }
+
+                updateSavedStatusUI(undefined, false);
+                if (showFeedback) showToast("이미 최신 상태입니다.");
+                return false;
+            } catch (_) {
+                cloudSyncState.mode = "local-only";
+                updateSavedStatusUI(undefined, false);
+                if (showFeedback) showToast("네트워크 연결을 확인해 주세요. 로컬 데이터로 동작 중입니다.");
+                return false;
+            } finally {
+                cloudSyncState.isSyncing = false;
+            }
+        }
+
+        function startRealtimeSyncLoop() {
+            if (cloudSyncState.pollTimer) {
+                clearInterval(cloudSyncState.pollTimer);
+            }
+            pullCloudNow(false);
+            cloudSyncState.pollTimer = setInterval(() => {
+                if (!document.hidden) {
+                    pullCloudNow(false);
+                }
+            }, SYNC_POLL_INTERVAL_MS);
+
+            document.addEventListener("visibilitychange", () => {
+                if (!document.hidden) {
+                    pullCloudNow(false);
+                }
+            });
+        }
+
+        async function applyRoomCodeAndSave() {
+            const input = document.getElementById("sync-room-input");
+            const nextCode = (input?.value || "SF2026-COUPLE").trim() || "SF2026-COUPLE";
+            window.state.roomCode = nextCode;
+            cloudSyncState.lastUpdatedTs = 0;
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set("room", nextCode);
+                window.history.replaceState({}, "", url.toString());
+            } catch (_) {
+                // 일부 미리보기 환경에서는 history.replaceState가 제한될 수 있음
+            }
+            closeSyncModal();
+            const pulled = await pullCloudNow(false);
+            if (!pulled) {
+                await saveAndSync(true);
+            } else {
+                showToast(`"${nextCode}" 방에 연결하고 최신 공유 일정을 불러왔습니다.`);
+            }
+        }
+
+        function openSyncModal() {
+            const modal = document.getElementById("sync-modal");
+            const input = document.getElementById("sync-room-input");
+            const shareEl = document.getElementById("sync-share-url");
+            const roomCode = window.state?.roomCode || "SF2026-COUPLE";
+            if (input) input.value = roomCode;
+            if (shareEl) {
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("room", roomCode);
+                    shareEl.textContent = url.toString();
+                } catch (_) {
+                    shareEl.textContent = `?room=${encodeURIComponent(roomCode)}`;
+                }
+            }
+            if (modal) modal.classList.remove("hidden");
+        }
+
+        function closeSyncModal() {
+            const modal = document.getElementById("sync-modal");
+            if (modal) modal.classList.add("hidden");
+        }
+
+        function selectDay(dayStr) {
+            if (!DAYS_META.some((d) => d.day === dayStr)) return;
+            window.state.selectedDay = dayStr;
+            renderDayStrip();
             renderScheduleList();
-            renderOptionVault();
             renderMap();
-            markUnsaved("초기 일정으로 변경되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
         function deleteActivity(actId) {
             const dayStr = window.state.selectedDay;
-            const list = window.state.schedule[dayStr] || [];
-            const target = list.find((x) => x.id === actId);
-            window.state.schedule[dayStr] = list.filter((x) => x.id !== actId);
+            const list = Array.isArray(window.state.schedule[dayStr]) ? window.state.schedule[dayStr] : [];
+            const idx = list.findIndex((x) => x.id === actId);
+            if (idx < 0) return;
 
-            if (target) {
-                if (!Array.isArray(window.state.options)) window.state.options = [];
-                window.state.options.unshift({
-                    id: `opt-from-del-${Date.now()}`,
-                    title: target.title,
-                    time: target.time || "15:00 ~ 17:00",
-                    track: target.track || "both",
-                    location: target.location || "San Francisco",
-                    lat: typeof target.lat === "number" ? target.lat : 37.7897,
-                    lng: typeof target.lng === "number" ? target.lng : -122.4074,
-                    desc: target.desc ? `${target.desc} (${dayStr} 일정에서 Option 보관함으로 이동)` : `${dayStr} 일정에서 Option 보관함으로 이동`
-                });
+            const [removed] = list.splice(idx, 1);
+            if (!Array.isArray(window.state.options)) {
+                window.state.options = [];
             }
+            window.state.options.unshift({
+                id: `opt-from-del-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                title: removed.title || "삭제된 일정",
+                time: removed.time || "10:00 ~ 12:00",
+                track: removed.track || "both",
+                location: removed.location || "San Francisco",
+                lat: typeof removed.lat === "number" ? removed.lat : 37.7897,
+                lng: typeof removed.lng === "number" ? removed.lng : -122.4074,
+                desc: removed.desc || `${dayStr} 일정에서 Option 보관함으로 자동 이동됨`
+            });
 
             renderScheduleList();
             renderOptionVault();
             renderMap();
-            markUnsaved("일정에서 삭제되어 Option 보관함으로 이동했습니다. '저장하기'를 눌러 확정하세요.");
+            markUnsaved("일정이 Option 보관함으로 이동되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function resetScheduleToDefault() {
+            window.state.schedule = createInitialSchedule();
+            renderScheduleList();
+            renderMap();
+            markUnsaved("기본 일정으로 복원되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
         function adjustMapZoom(delta) {
-            const next = Math.max(0.7, Math.min(2.4, Number(((window.state.mapZoom || 1) + delta).toFixed(2))));
-            window.state.mapZoom = next;
+            const cur = typeof window.state.mapZoom === "number" ? window.state.mapZoom : 1;
+            window.state.mapZoom = Math.max(0.7, Math.min(2.4, Number((cur + delta).toFixed(2))));
             renderMap();
-            markUnsaved();
         }
 
         function resetMapZoom() {
             window.state.mapZoom = 1;
             renderMap();
-            markUnsaved();
+        }
+
+        function renderOptionVault() {
+            const container = document.getElementById("option-vault-container");
+            if (!container) return;
+
+            const options = Array.isArray(window.state?.options) ? window.state.options : [];
+            if (!options.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-3 text-center">보관된 Option이 없습니다. '+ 옵션 추가' 또는 일정 삭제로 담아보세요.</p>`;
+                return;
+            }
+
+            const dayOptionsHtml = DAYS_META.map(
+                (d) => `<option value="${escapeHtml(d.day)}" ${d.day === window.state.selectedDay ? "selected" : ""}>${escapeHtml(d.label)}</option>`
+            ).join("");
+
+            container.innerHTML = options.map((opt) => {
+                const color = getTrackColor(opt.track || "both");
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span style="background-color:${color}" class="w-2.5 h-2.5 rounded-full inline-block shrink-0"></span>
+                                    <span class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                                        ${escapeHtml(opt.title)}
+                                    </span>
+                                </div>
+                                <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                                    ${escapeHtml(opt.time || "")} · ${escapeHtml(getTrackBadgeText(opt.track || "both"))} · 📍 ${escapeHtml(opt.location || "San Francisco")}
+                                </div>
+                                ${opt.desc ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(opt.desc)}</p>` : ""}
+                            </div>
+                            <button
+                                type="button"
+                                onclick="deleteOptionItem('${escapeHtml(opt.id)}')"
+                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shrink-0 no-print"
+                            >
+                                영구삭제
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-1.5 pt-1 no-print">
+                            <select id="opt-target-day-${escapeHtml(opt.id)}" aria-label="옵션 추가 날짜" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold">
+                                ${dayOptionsHtml}
+                            </select>
+                            <button
+                                type="button"
+                                onclick="insertOptionIntoDay('${escapeHtml(opt.id)}')"
+                                class="px-3 py-1.5 rounded-lg bg-sf-navy text-white text-xs font-bold shrink-0"
+                            >
+                                일정에 넣기
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function openOptionModal() {
+            ensureTimeSelectorsInitialized();
+            document.getElementById("opt-title").value = "";
+            setTimeRangeSelectors("opt", "14:00 ~ 16:00", "14:00", "16:00");
+            document.getElementById("opt-track").value = "both";
+            document.getElementById("opt-location").value = "";
+            document.getElementById("opt-desc").value = "";
+            document.getElementById("option-modal").classList.remove("hidden");
+        }
+
+        function closeOptionModal() {
+            document.getElementById("option-modal").classList.add("hidden");
+        }
+
+        function saveOptionForm(e) {
+            e.preventDefault();
+            const title = (document.getElementById("opt-title")?.value || "").trim();
+            if (!title) return;
+            const loc = (document.getElementById("opt-location")?.value || "").trim() || "San Francisco";
+            const matchedDb = SF_PLACES_DB.find((p) => p.name.toLowerCase().includes(loc.toLowerCase()));
+
+            window.state.options.unshift({
+                id: `opt-${Date.now()}`,
+                title,
+                time: readTimeRangeSelectors("opt", "14:00 ~ 16:00"),
+                track: document.getElementById("opt-track")?.value || "both",
+                location: loc,
+                lat: matchedDb ? matchedDb.lat : 37.7897,
+                lng: matchedDb ? matchedDb.lng : -122.4074,
+                desc: (document.getElementById("opt-desc")?.value || "").trim()
+            });
+
+            closeOptionModal();
+            renderOptionVault();
+            markUnsaved("새 Option이 보관함에 추가되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function insertOptionIntoDay(optId) {
+            const idx = (window.state.options || []).findIndex((o) => o.id === optId);
+            if (idx < 0) return;
+            const opt = window.state.options[idx];
+            const daySelect = document.getElementById(`opt-target-day-${optId}`);
+            const targetDay = daySelect?.value || window.state.selectedDay;
+
+            if (!Array.isArray(window.state.schedule[targetDay])) {
+                window.state.schedule[targetDay] = [];
+            }
+            window.state.schedule[targetDay].push({
+                id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                time: opt.time || "14:00 ~ 16:00",
+                title: opt.title,
+                location: opt.location || "San Francisco",
+                lat: typeof opt.lat === "number" ? opt.lat : 37.7897,
+                lng: typeof opt.lng === "number" ? opt.lng : -122.4074,
+                track: opt.track || "both",
+                desc: opt.desc || ""
+            });
+
+            window.state.selectedDay = targetDay;
+            renderDayStrip();
+            renderScheduleList();
+            renderMap();
+            markUnsaved(`"${opt.title}" 옵션이 ${targetDay} 일정에 추가되었습니다. '저장하기'를 눌러 확정하세요.`);
+        }
+
+        function deleteOptionItem(optId) {
+            window.state.options = (window.state.options || []).filter((o) => o.id !== optId);
+            renderOptionVault();
+            markUnsaved("Option이 보관함에서 영구 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function renderLogistics() {
+            const listEl = document.getElementById("logistics-notes-list");
+            if (!listEl) return;
+            const notes = Array.isArray(window.state?.logisticsNotes) ? window.state.logisticsNotes : [];
+            if (!notes.length) {
+                listEl.innerHTML = `<p class="text-xs text-slate-500">등록된 항공·숙소·교통 메모가 없습니다.</p>`;
+                return;
+            }
+            listEl.innerHTML = notes.map((n) => `
+                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(n.text)}</span>
+                    <button
+                        type="button"
+                        onclick="deleteLogisticsNote('${escapeHtml(n.id)}')"
+                        class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 shrink-0 no-print"
+                    >
+                        삭제
+                    </button>
+                </div>
+            `).join("");
+        }
+
+        function addLogisticsNote() {
+            const samples = [
+                "그랜드 하야트 얼리 체크인 및 짐 보관 요청 확인",
+                "SFO → 유니언 스퀘어 BART/우버 이동 경로 비교",
+                "소살리토 페리 출발/귀환 시각표 캡처"
+            ];
+            const nextText = samples[(window.state.logisticsNotes?.length || 0) % samples.length];
+            window.state.logisticsNotes.push({
+                id: `log-${Date.now()}`,
+                text: nextText
+            });
+            renderLogistics();
+            markUnsaved("항공·숙소·교통 메모가 추가되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function deleteLogisticsNote(noteId) {
+            window.state.logisticsNotes = (window.state.logisticsNotes || []).filter((n) => n.id !== noteId);
+            renderLogistics();
+            markUnsaved("메모가 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function renderChecklist() {
+            const container = document.getElementById("checklist-items-container");
+            const progressText = document.getElementById("checklist-progress-text");
+            const progressBar = document.getElementById("checklist-progress-bar");
+            if (!container) return;
+
+            const items = Array.isArray(window.state?.checklist) ? window.state.checklist : [];
+            const doneCount = items.filter((i) => i.done).length;
+            const totalCount = items.length;
+            const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+            if (progressText) progressText.textContent = `완료 ${doneCount} / ${totalCount} (${pct}%)`;
+            if (progressBar) progressBar.style.width = `${pct}%`;
+
+            container.innerHTML = items.map((item) => `
+                <label class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 cursor-pointer">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <input
+                            type="checkbox"
+                            ${item.done ? "checked" : ""}
+                            onchange="toggleChecklistItem('${escapeHtml(item.id)}')"
+                            class="w-4 h-4 rounded accent-emerald-600 shrink-0"
+                        />
+                        <span class="text-xs sm:text-sm font-semibold ${item.done ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-100"}">
+                            ${escapeHtml(item.text)}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="event.preventDefault(); event.stopPropagation(); deleteChecklistItem('${escapeHtml(item.id)}')"
+                        class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-rose-600 shrink-0 no-print"
+                    >
+                        ✕
+                    </button>
+                </label>
+            `).join("");
+        }
+
+        function toggleChecklistItem(itemId) {
+            const target = (window.state.checklist || []).find((i) => i.id === itemId);
+            if (!target) return;
+            target.done = !target.done;
+            renderChecklist();
+            markUnsaved("체크리스트 상태가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function addChecklistItem() {
+            const input = document.getElementById("new-checklist-input");
+            const text = (input?.value || "").trim();
+            if (!text) {
+                showToast("추가할 준비물 내용을 입력해 주세요.");
+                return;
+            }
+            window.state.checklist.push({
+                id: `chk-${Date.now()}`,
+                text,
+                done: false
+            });
+            input.value = "";
+            renderChecklist();
+            markUnsaved("체크리스트 항목이 추가되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function deleteChecklistItem(itemId) {
+            window.state.checklist = (window.state.checklist || []).filter((i) => i.id !== itemId);
+            renderChecklist();
+            markUnsaved("체크리스트 항목이 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function toggleBudgetItem(itemId) {
+            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
+            if (!target) return;
+            target.checked = !target.checked;
+            renderBudget();
+            markUnsaved("예산 선택 항목이 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function renderBudget() {
+            const container = document.getElementById("budget-items-container");
+            const summaryEl = document.getElementById("budget-total-summary");
+            const rateInput = document.getElementById("exchange-rate-input");
+            if (!container) return;
+
+            const rate = Math.max(1, Number(rateInput?.value) || 1400);
+            const items = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
+            const checkedTotal = items
+                .filter((it) => it.checked !== false)
+                .reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+            const krwTotal = Math.round(checkedTotal * rate).toLocaleString("ko-KR");
+
+            if (summaryEl) {
+                summaryEl.textContent = `선택 항목 총 예산: $${checkedTotal.toFixed(2)} (약 ₩${krwTotal})`;
+            }
+
+            if (!items.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">등록된 예산 항목이 없습니다.</p>`;
+                return;
+            }
+
+            container.innerHTML = items.map((item) => {
+                const isChecked = item.checked !== false;
+                const amt = Number(item.amount) || 0;
+                const krwAmt = Math.round(amt * rate).toLocaleString("ko-KR");
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3">
+                        <label class="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
+                            <input
+                                type="checkbox"
+                                ${isChecked ? "checked" : ""}
+                                onchange="toggleBudgetItem('${escapeHtml(item.id)}')"
+                                class="w-4 h-4 rounded accent-sf-terracotta shrink-0"
+                            />
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-extrabold ${isChecked ? "text-slate-900 dark:text-white" : "line-through text-slate-400"} truncate">
+                                    ${escapeHtml(item.title)}
+                                </div>
+                                ${item.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(item.note)}</div>` : ""}
+                            </div>
+                        </label>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="text-right">
+                                <div class="text-xs sm:text-sm font-extrabold text-sf-navy dark:text-white">$${amt.toFixed(2)}</div>
+                                <div class="text-[11px] text-slate-500">₩${krwAmt}</div>
+                            </div>
+                            <button
+                                type="button"
+                                onclick="deleteBudgetItem('${escapeHtml(item.id)}')"
+                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 no-print"
+                            >
+                                삭제
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
         }
 
         function switchMainTab(tabName) {
             const validTabs = ["schedule", "budget", "checklist", "logistics"];
             const nextTab = validTabs.includes(tabName) ? tabName : "schedule";
-            if (!window.state) window.state = createDefaultState();
-            window.state.activeTab = nextTab;
+            if (window.state) window.state.activeTab = nextTab;
 
             validTabs.forEach((t) => {
                 const section = document.getElementById(`view-${t}`);
@@ -1656,6 +2096,9 @@
             }
 
             if (nextTab === "schedule") {
+                renderDayStrip();
+                renderScheduleList();
+                renderOptionVault();
                 renderMap();
             } else if (nextTab === "budget") {
                 renderBudget();
@@ -1664,325 +2107,6 @@
             } else if (nextTab === "logistics") {
                 renderLogistics();
             }
-            updateSaveMetaUi();
-        }
-
-        function renderOptionVault() {
-            const container = document.getElementById("option-vault-container");
-            if (!container) return;
-            const options = Array.isArray(window.state?.options) ? window.state.options : [];
-            if (!options.length) {
-                container.innerHTML = `<p class="text-xs text-slate-500 py-2">보관된 옵션이 없습니다. '+ 옵션 추가'로 추가해 보세요.</p>`;
-                return;
-            }
-
-            container.innerHTML = options.map((opt) => {
-                const badgeColor = getTrackColor(opt.track || "both");
-                return `
-                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="flex items-center gap-1.5">
-                                    <span style="background-color:${badgeColor}" class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white">
-                                        ${escapeHtml(getTrackBadgeText(opt.track || "both"))}
-                                    </span>
-                                    <span class="text-xs sm:text-sm font-extrabold">${escapeHtml(opt.title)}</span>
-                                </div>
-                                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                    ${escapeHtml(opt.time || "")} · 📍 ${escapeHtml(opt.location || "San Francisco")}
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onclick="deleteOptionItem('${escapeHtml(opt.id)}')"
-                                class="text-[11px] font-bold text-slate-400 hover:text-rose-600 no-print"
-                            >
-                                삭제
-                            </button>
-                        </div>
-                        ${opt.desc ? `<p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(opt.desc)}</p>` : ""}
-                        <div class="flex justify-end no-print">
-                            <button
-                                type="button"
-                                onclick="insertOptionToSelectedDay('${escapeHtml(opt.id)}')"
-                                class="px-2.5 py-1 rounded-lg bg-sf-navy text-white text-[11px] font-bold hover:opacity-95"
-                            >
-                                + ${escapeHtml(window.state.selectedDay)} 일정에 넣기
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join("");
-        }
-
-        function openOptionModal() {
-            document.getElementById("opt-title").value = "";
-            setTimeRangeSelectors("opt", "15:00 ~ 17:00", "15:00", "17:00");
-            document.getElementById("opt-track").value = "both";
-            document.getElementById("opt-location").value = "";
-            document.getElementById("opt-desc").value = "";
-            document.getElementById("option-modal").classList.remove("hidden");
-        }
-
-        function closeOptionModal() {
-            document.getElementById("option-modal").classList.add("hidden");
-        }
-
-        function saveOptionForm(e) {
-            e.preventDefault();
-            const title = document.getElementById("opt-title").value.trim();
-            if (!title) return;
-
-            const placeMatch = SF_PLACES_DB.find((p) =>
-                p.name.toLowerCase().includes(document.getElementById("opt-location").value.trim().toLowerCase())
-            );
-            const selectedOptTime = readTimeRangeSelectors("opt", "15:00 ~ 17:00");
-
-            window.state.options.unshift({
-                id: `opt-${Date.now()}`,
-                title,
-                time: selectedOptTime,
-                track: document.getElementById("opt-track").value || "both",
-                location: document.getElementById("opt-location").value.trim() || "San Francisco",
-                lat: placeMatch ? placeMatch.lat : 37.7897,
-                lng: placeMatch ? placeMatch.lng : -122.4074,
-                desc: document.getElementById("opt-desc").value.trim()
-            });
-
-            closeOptionModal();
-            renderOptionVault();
-            markUnsaved("옵션 보관함에 추가되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function deleteOptionItem(optId) {
-            window.state.options = (window.state.options || []).filter((o) => o.id !== optId);
-            renderOptionVault();
-            markUnsaved("옵션 보관함에서 영구 삭제 대기 중입니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function insertOptionToSelectedDay(optId) {
-            const opt = (window.state.options || []).find((o) => o.id === optId);
-            if (!opt) return;
-            const dayStr = window.state.selectedDay;
-            if (!Array.isArray(window.state.schedule[dayStr])) {
-                window.state.schedule[dayStr] = [];
-            }
-            window.state.schedule[dayStr].push({
-                id: `act-${Date.now()}`,
-                time: opt.time || "15:00 ~ 17:00",
-                title: opt.title,
-                location: opt.location || "San Francisco",
-                lat: typeof opt.lat === "number" ? opt.lat : 37.7897,
-                lng: typeof opt.lng === "number" ? opt.lng : -122.4074,
-                track: opt.track || "both",
-                desc: opt.desc || "옵션 보관함에서 추가됨"
-            });
-            renderScheduleList();
-            renderMap();
-            markUnsaved(`${dayStr} 일정에 추가되었습니다. '저장하기'를 눌러 확정하세요.`);
-        }
-
-        function buildFixedRoomUrl(roomCode) {
-            const cleanCode = (roomCode || "SF2026-COUPLE").trim() || "SF2026-COUPLE";
-            const url = new URL(window.location.href);
-            url.searchParams.set("room", cleanCode);
-            return url.toString();
-        }
-
-        function openSyncModal() {
-            const roomCode = window.state?.roomCode || "SF2026-COUPLE";
-            const input = document.getElementById("sync-room-input");
-            const shareEl = document.getElementById("sync-share-url");
-            if (input) input.value = roomCode;
-            if (shareEl) shareEl.textContent = buildFixedRoomUrl(roomCode);
-            document.getElementById("sync-modal").classList.remove("hidden");
-        }
-
-        function closeSyncModal() {
-            document.getElementById("sync-modal").classList.add("hidden");
-        }
-
-        function applyRoomCodeAndSave() {
-            const input = document.getElementById("sync-room-input");
-            const nextCode = (input?.value || "SF2026-COUPLE").trim() || "SF2026-COUPLE";
-            window.state.roomCode = nextCode;
-            try {
-                const url = new URL(window.location.href);
-                url.searchParams.set("room", nextCode);
-                window.history.replaceState({}, "", url.toString());
-            } catch (_) {
-                // 일부 미리보기 환경에서는 history.replaceState가 제한될 수 있음
-            }
-            closeSyncModal();
-            saveAndSync(true);
-        }
-
-        function renderLogistics() {
-            const listEl = document.getElementById("logistics-notes-list");
-            if (!listEl) return;
-            const notes = Array.isArray(window.state?.logisticsNotes) ? window.state.logisticsNotes : [];
-            if (!notes.length) {
-                listEl.innerHTML = `<p class="text-xs text-slate-500">등록된 메모가 없습니다.</p>`;
-                return;
-            }
-            listEl.innerHTML = notes.map((n) => `
-                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 text-xs sm:text-sm">
-                    <span>• ${escapeHtml(n.text)}</span>
-                    <button
-                        type="button"
-                        onclick="deleteLogisticsNote('${escapeHtml(n.id)}')"
-                        class="text-xs font-bold text-slate-400 hover:text-rose-600 shrink-0 no-print"
-                    >
-                        삭제
-                    </button>
-                </div>
-            `).join("");
-        }
-
-        function addLogisticsNote() {
-            const text = window.prompt ? window.prompt("추가할 항공·숙소·교통 메모를 입력하세요.") : "";
-            if (!text || !text.trim()) return;
-            window.state.logisticsNotes.push({
-                id: `log-${Date.now()}`,
-                text: text.trim()
-            });
-            renderLogistics();
-            markUnsaved("메모가 추가되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function deleteLogisticsNote(noteId) {
-            window.state.logisticsNotes = (window.state.logisticsNotes || []).filter((n) => n.id !== noteId);
-            renderLogistics();
-            markUnsaved("메모가 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function renderChecklist() {
-            const container = document.getElementById("checklist-items-container");
-            const progressText = document.getElementById("checklist-progress-text");
-            const progressBar = document.getElementById("checklist-progress-bar");
-            if (!container) return;
-
-            const items = Array.isArray(window.state?.checklist) ? window.state.checklist : [];
-            const doneCount = items.filter((i) => i.done).length;
-            const total = items.length;
-            const pct = total ? Math.round((doneCount / total) * 100) : 0;
-
-            if (progressText) progressText.textContent = `완료 ${doneCount} / ${total} (${pct}%)`;
-            if (progressBar) progressBar.style.width = `${pct}%`;
-
-            container.innerHTML = items.map((item) => `
-                <label class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2 cursor-pointer">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <input
-                            type="checkbox"
-                            ${item.done ? "checked" : ""}
-                            onchange="toggleChecklistItem('${escapeHtml(item.id)}')"
-                            class="w-4 h-4 rounded accent-emerald-600 shrink-0"
-                        />
-                        <span class="text-xs sm:text-sm font-semibold ${item.done ? "line-through text-slate-400" : ""}">
-                            ${escapeHtml(item.text)}
-                        </span>
-                    </div>
-                    <button
-                        type="button"
-                        onclick="event.preventDefault(); deleteChecklistItem('${escapeHtml(item.id)}')"
-                        class="text-xs font-bold text-slate-400 hover:text-rose-600 shrink-0 no-print"
-                    >
-                        삭제
-                    </button>
-                </label>
-            `).join("");
-        }
-
-        function addChecklistItem() {
-            const input = document.getElementById("new-checklist-input");
-            const text = (input?.value || "").trim();
-            if (!text) return;
-            window.state.checklist.push({
-                id: `chk-${Date.now()}`,
-                text,
-                done: false
-            });
-            input.value = "";
-            renderChecklist();
-            markUnsaved("체크리스트 항목이 추가되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function toggleChecklistItem(itemId) {
-            const target = (window.state.checklist || []).find((i) => i.id === itemId);
-            if (!target) return;
-            target.done = !target.done;
-            renderChecklist();
-            markUnsaved("체크 상태가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function deleteChecklistItem(itemId) {
-            window.state.checklist = (window.state.checklist || []).filter((i) => i.id !== itemId);
-            renderChecklist();
-            markUnsaved("체크리스트 항목이 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function renderBudget() {
-            const budgetEl = document.getElementById("budget-items-container");
-            const summaryEl = document.getElementById("budget-total-summary");
-            const rateInput = document.getElementById("exchange-rate-input");
-            const rate = Math.max(100, Number(rateInput?.value) || 1400);
-
-            const items = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
-            const checkedItems = items.filter((it) => it.checked !== false);
-            const totalUsd = checkedItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-            const totalKrw = Math.round(totalUsd * rate);
-
-            if (summaryEl) {
-                summaryEl.textContent = `선택 항목 총 예산 (${checkedItems.length}/${items.length}개 체크): $${totalUsd.toFixed(2)} (약 ₩${totalKrw.toLocaleString("ko-KR")})`;
-            }
-
-            if (budgetEl) {
-                if (!items.length) {
-                    budgetEl.innerHTML = `<p class="text-xs text-slate-500 py-2">등록된 예산 항목이 없습니다.</p>`;
-                } else {
-                    budgetEl.innerHTML = items.map((it) => {
-                        const isChecked = it.checked !== false;
-                        const usd = Number(it.amount) || 0;
-                        const krw = Math.round(usd * rate);
-                        return `
-                            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 ${isChecked ? "bg-slate-50/80 dark:bg-slate-800/50" : "bg-slate-100/50 dark:bg-slate-900/50 opacity-70"} flex items-center justify-between gap-2 text-xs sm:text-sm transition">
-                                <label class="flex items-start gap-2.5 min-w-0 cursor-pointer flex-1">
-                                    <input
-                                        type="checkbox"
-                                        ${isChecked ? "checked" : ""}
-                                        onchange="toggleBudgetItem('${escapeHtml(it.id)}')"
-                                        class="mt-0.5 w-4 h-4 rounded accent-sf-terracotta shrink-0"
-                                    />
-                                    <div class="min-w-0">
-                                        <div class="font-bold ${isChecked ? "" : "line-through text-slate-400"}">${escapeHtml(it.title)}</div>
-                                        ${it.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(it.note)}</div>` : ""}
-                                    </div>
-                                </label>
-                                <div class="flex items-center gap-3 shrink-0">
-                                    <span class="font-extrabold text-sf-bay">$${usd.toFixed(2)}</span>
-                                    <span class="text-xs text-slate-500">₩${krw.toLocaleString("ko-KR")}</span>
-                                    <button
-                                        type="button"
-                                        onclick="deleteBudgetItem('${escapeHtml(it.id)}')"
-                                        class="text-xs font-bold text-slate-400 hover:text-rose-600 no-print"
-                                    >
-                                        삭제
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                    }).join("");
-                }
-            }
-        }
-
-        function toggleBudgetItem(itemId) {
-            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
-            if (!target) return;
-            target.checked = !(target.checked !== false);
-            renderBudget();
-            markUnsaved("예산 항목 체크가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
         function addBudgetItem() {
@@ -2050,6 +2174,7 @@
             renderChecklist();
             renderBudget();
             switchMainTab(window.state.activeTab || "schedule");
+            startRealtimeSyncLoop();
         });
     </script>
 </body>
