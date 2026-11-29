@@ -8,6 +8,98 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== "undefined" ? __app_id : "sf-concierge-2026";
+        let dbInstance = null;
+        let authInstance = null;
+        let currentUid = null;
+        let authInitPromise = null;
+
+        async function ensureCloudDbReady() {
+            if (dbInstance && currentUid) return { db: dbInstance, uid: currentUid };
+            if (authInitPromise) return authInitPromise;
+
+            authInitPromise = (async () => {
+                try {
+                    if (typeof __firebase_config === "undefined" || !__firebase_config) {
+                        return null;
+                    }
+                    const cfg = JSON.parse(__firebase_config);
+                    const app = initializeApp(cfg);
+                    authInstance = getAuth(app);
+                    dbInstance = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(authInstance, __initial_auth_token);
+                        currentUid = cred?.user?.uid || authInstance.currentUser?.uid || "anonymous";
+                    } else {
+                        const cred = await signInAnonymously(authInstance);
+                        currentUid = cred?.user?.uid || authInstance.currentUser?.uid || "anonymous";
+                    }
+                    return { db: dbInstance, uid: currentUid };
+                } catch (_) {
+                    return null;
+                } finally {
+                    authInitPromise = null;
+                }
+            })();
+
+            return authInitPromise;
+        }
+
+        window.__sfCloudSyncAdapter = {
+            async write(roomKey, stateObj) {
+                const ctx = await ensureCloudDbReady();
+                if (!ctx || !ctx.db || !ctx.uid) {
+                    return { ok: false, detail: "클라우드 DB 설정 미연결" };
+                }
+                try {
+                    const safeDocId = encodeURIComponent(String(roomKey || "SF2026_COUPLE"));
+                    const docRef = doc(ctx.db, "artifacts", appId, "public", "data", "sf_concierge_rooms", safeDocId);
+                    await setDoc(docRef, {
+                        roomKey: String(roomKey || ""),
+                        updatedAt: Number(stateObj?.updatedAt) || Date.now(),
+                        payloadJson: JSON.stringify(stateObj),
+                        ownerUid: ctx.uid
+                    });
+                    return { ok: true, detail: "" };
+                } catch (err) {
+                    return { ok: false, detail: err?.message || "클라우드 쓰기 실패" };
+                }
+            },
+            async read(roomKey) {
+                const ctx = await ensureCloudDbReady();
+                if (!ctx || !ctx.db || !ctx.uid) {
+                    return { ok: false, payload: null, detail: "클라우드 DB 설정 미연결" };
+                }
+                try {
+                    const safeDocId = encodeURIComponent(String(roomKey || "SF2026_COUPLE"));
+                    const docRef = doc(ctx.db, "artifacts", appId, "public", "data", "sf_concierge_rooms", safeDocId);
+                    const snap = await getDoc(docRef);
+                    if (!snap.exists()) {
+                        return { ok: false, payload: null, detail: "방 데이터 없음" };
+                    }
+                    const rawData = snap.data() || {};
+                    let parsed = null;
+                    if (typeof rawData.payloadJson === "string") {
+                        parsed = JSON.parse(rawData.payloadJson);
+                    } else if (rawData.data && typeof rawData.data === "object") {
+                        parsed = rawData.data;
+                    }
+                    if (!parsed || typeof parsed !== "object") {
+                        return { ok: false, payload: null, detail: "데이터 형식 오류" };
+                    }
+                    return { ok: true, payload: parsed, detail: "" };
+                } catch (err) {
+                    return { ok: false, payload: null, detail: err?.message || "클라우드 읽기 실패" };
+                }
+            }
+        };
+    </script>
     <script>
         tailwind.config = {
             darkMode: "class",
@@ -693,130 +785,26 @@
         // 브라우저 CORS 및 JSON 본문/쿼리 저장을 지원하는 다중 동기화 어댑터
         async function writeStateToCloud(roomCode, stateObj) {
             const roomKey = getSanitizedRoomKey(roomCode);
-            const encodedPayload = encodeURIComponent(JSON.stringify(stateObj));
-
-            // 1차 시도: npoint.io / kvdb 대안 공개 JSON 키-밸류 엔드포인트(JSON body POST)
-            try {
-                const res = await fetch(`https://jsonblob.com/api/jsonBlob`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Accept": "application/json"
-                    },
-                    body: JSON.stringify({
-                        roomKey,
-                        updatedAt: stateObj.updatedAt,
-                        data: stateObj
-                    })
-                });
-                const locationHeader = res.headers.get("Location") || res.headers.get("X-jsonblob") || "";
-                const blobId = locationHeader.split("/").filter(Boolean).pop();
-                if (res.ok && blobId) {
-                    try {
-                        localStorage.setItem(`${roomKey}_blob_id`, blobId);
-                    } catch (_) {
-                        // 무시
-                    }
+            if (window.__sfCloudSyncAdapter && typeof window.__sfCloudSyncAdapter.write === "function") {
+                const cloudRes = await window.__sfCloudSyncAdapter.write(roomKey, stateObj);
+                if (cloudRes && cloudRes.ok) {
                     return { ok: true, detail: "" };
                 }
-            } catch (_) {
-                // 다음 어댑터 시도
+                return { ok: false, detail: cloudRes?.detail || "클라우드 저장 실패" };
             }
-
-            // 2차 시도: kv.maatij.nl 공개 Key-Value 엔드포인트
-            try {
-                const kvRes = await fetch(`https://kv.maatij.nl/${encodeURIComponent(roomKey)}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=UTF-8" },
-                    body: JSON.stringify(stateObj)
-                });
-                if (kvRes.ok) {
-                    return { ok: true, detail: "" };
-                }
-            } catch (_) {
-                // 다음 어댑터 시도
-            }
-
-            // 3차 시도: keyvalue.immanuel.co 폴백
-            try {
-                const base = `https://keyvalue.immanuel.co/api/KeyVal/sf_concierge_2026_couple_sync/${encodeURIComponent(roomKey)}`;
-                let res = await fetch(`${base}/${encodedPayload}`, { method: "POST" });
-                if (!res.ok) {
-                    res = await fetch(
-                        `https://keyvalue.immanuel.co/api/KeyVal/sf_concierge_2026_couple_sync/${encodeURIComponent(roomKey)},${encodedPayload}`,
-                        { method: "POST" }
-                    );
-                }
-                if (res.ok) {
-                    return { ok: true, detail: "" };
-                }
-                return { ok: false, detail: `HTTP ${res.status}` };
-            } catch (err) {
-                return { ok: false, detail: err?.message || "네트워크/CORS 차단" };
-            }
+            return { ok: false, detail: "클라우드 동기화 어댑터 미준비" };
         }
 
         async function readStateFromCloud(roomCode) {
             const roomKey = getSanitizedRoomKey(roomCode);
-
-            // 1차 시도: 저장된 JSONBlob ID가 있으면 해당 문서 조회
-            try {
-                const savedBlobId = localStorage.getItem(`${roomKey}_blob_id`);
-                if (savedBlobId) {
-                    const blobRes = await fetch(`https://jsonblob.com/api/jsonBlob/${encodeURIComponent(savedBlobId)}?t=${Date.now()}`, {
-                        cache: "no-store",
-                        headers: { "Accept": "application/json" }
-                    });
-                    if (blobRes.ok) {
-                        const doc = await blobRes.json();
-                        if (doc && doc.data && typeof doc.data === "object") {
-                            return { ok: true, payload: doc.data, detail: "" };
-                        }
-                    }
+            if (window.__sfCloudSyncAdapter && typeof window.__sfCloudSyncAdapter.read === "function") {
+                const cloudRes = await window.__sfCloudSyncAdapter.read(roomKey);
+                if (cloudRes && cloudRes.ok && cloudRes.payload) {
+                    return { ok: true, payload: cloudRes.payload, detail: "" };
                 }
-            } catch (_) {
-                // 다음 어댑터 시도
+                return { ok: false, payload: null, detail: cloudRes?.detail || "방 데이터 없음" };
             }
-
-            // 2차 시도: kv.maatij.nl 조회
-            try {
-                const kvRes = await fetch(`https://kv.maatij.nl/${encodeURIComponent(roomKey)}?t=${Date.now()}`, {
-                    cache: "no-store"
-                });
-                if (kvRes.ok) {
-                    const txt = await kvRes.text();
-                    if (txt) {
-                        const parsed = JSON.parse(txt);
-                        if (parsed && typeof parsed === "object") {
-                            return { ok: true, payload: parsed, detail: "" };
-                        }
-                    }
-                }
-            } catch (_) {
-                // 다음 어댑터 시도
-            }
-
-            // 3차 시도: keyvalue.immanuel.co 조회
-            try {
-                const res = await fetch(
-                    `https://keyvalue.immanuel.co/api/KeyVal/sf_concierge_2026_couple_sync/${encodeURIComponent(roomKey)}?t=${Date.now()}`,
-                    { cache: "no-store" }
-                );
-                if (!res.ok) {
-                    return { ok: false, payload: null, detail: `HTTP ${res.status}` };
-                }
-                const rawText = await res.text();
-                let parsedPayload = JSON.parse(rawText);
-                if (typeof parsedPayload === "string") {
-                    parsedPayload = JSON.parse(parsedPayload);
-                }
-                if (!parsedPayload || typeof parsedPayload !== "object") {
-                    return { ok: false, payload: null, detail: "데이터 형식 오류" };
-                }
-                return { ok: true, payload: parsedPayload, detail: "" };
-            } catch (err) {
-                return { ok: false, payload: null, detail: err?.message || "네트워크/CORS 차단" };
-            }
+            return { ok: false, payload: null, detail: "클라우드 동기화 어댑터 미준비" };
         }
 
         function setSyncModalFeedback(message, isError = false) {
