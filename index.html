@@ -1154,8 +1154,15 @@
                     zoomControl: true
                 });
 
-                // API 키가 필요 없는 공개 지도 타일 소스 목록 (후보 1 CARTO Voyager 우선, 순차 폴백 지원)
+                // API 키가 필요 없는 공개 지도 타일 소스 목록 (차단/오류 시 순차 폴백)
                 const tileProviders = [
+                    {
+                        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                        options: {
+                            maxZoom: 19,
+                            attribution: "&copy; OpenStreetMap contributors"
+                        }
+                    },
                     {
                         url: "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
                         options: {
@@ -1168,13 +1175,6 @@
                         options: {
                             maxZoom: 19,
                             attribution: "&copy; OpenStreetMap &copy; CARTO"
-                        }
-                    },
-                    {
-                        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                        options: {
-                            maxZoom: 19,
-                            attribution: "&copy; OpenStreetMap contributors"
                         }
                     }
                 ];
