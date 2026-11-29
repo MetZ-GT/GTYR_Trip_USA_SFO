@@ -1154,11 +1154,54 @@
                     zoomControl: true
                 });
 
-                L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-                    subdomains: "abcd",
-                    maxZoom: 19,
-                    attribution: "&copy; OpenStreetMap &copy; CARTO"
-                }).addTo(leafletMap);
+                // API 키가 필요 없는 공개 지도 타일 소스 목록 (순차 폴백 지원)
+                const tileProviders = [
+                    {
+                        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                        options: {
+                            maxZoom: 19,
+                            attribution: "&copy; OpenStreetMap contributors"
+                        }
+                    },
+                    {
+                        url: "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+                        options: {
+                            maxZoom: 19,
+                            attribution: "&copy; OpenStreetMap &copy; CARTO"
+                        }
+                    },
+                    {
+                        url: "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+                        options: {
+                            maxZoom: 19,
+                            attribution: "&copy; OpenStreetMap &copy; CARTO"
+                        }
+                    }
+                ];
+
+                let providerIdx = 0;
+                let activeTileLayer = null;
+
+                function mountTileProvider(idx) {
+                    const spec = tileProviders[idx];
+                    if (!spec || !leafletMap) return;
+                    if (activeTileLayer) {
+                        leafletMap.removeLayer(activeTileLayer);
+                    }
+                    const layer = L.tileLayer(spec.url, spec.options);
+                    let errorCount = 0;
+                    layer.on("tileerror", () => {
+                        errorCount += 1;
+                        if (errorCount >= 3 && providerIdx + 1 < tileProviders.length) {
+                            providerIdx += 1;
+                            mountTileProvider(providerIdx);
+                        }
+                    });
+                    layer.addTo(leafletMap);
+                    activeTileLayer = layer;
+                }
+
+                mountTileProvider(0);
 
                 routeLayerGroup = L.layerGroup().addTo(leafletMap);
                 markerLayerGroup = L.layerGroup().addTo(leafletMap);
