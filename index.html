@@ -758,10 +758,10 @@
             </div>
             <form onsubmit="saveActivityForm(event)" class="p-5 space-y-3.5 overflow-y-auto flex-1">
                 <input id="act-edit-id" type="hidden" />
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold mb-1">날짜</label>
-                        <select id="act-day" onchange="populateActivityOrderSelect(document.getElementById('act-edit-id')?.value || null)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"></select>
+                        <select id="act-day" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"></select>
                     </div>
                     <div>
                         <label class="block text-xs font-bold mb-1">동선 구분</label>
@@ -771,11 +771,10 @@
                             <option value="wife">와이프 일정</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold mb-1">일정 내 순서</label>
-                        <select id="act-order-pos" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"></select>
-                    </div>
                 </div>
+                <p class="text-[11px] font-semibold text-sf-bay">
+                    ※ 일정 순서는 시작·종료 시각 기준으로 자동 정렬되며, 기존 일정과 시간이 겹치면 시간순 반영 후 겹침 알림이 표시됩니다.
+                </p>
                 <div>
                     <label class="block text-xs font-bold mb-1">시간</label>
                     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap sm:flex-nowrap items-center gap-2">
@@ -971,7 +970,7 @@
             if (toastTimer) clearTimeout(toastTimer);
             toastTimer = setTimeout(() => {
                 el.classList.add("hidden");
-            }, 2600);
+            }, 3000);
         }
 
         const DAYS_META = [
@@ -1226,6 +1225,50 @@
             return `${sh}:${sm} ~ ${eh}:${em}`;
         }
 
+        // "HH:MM ~ HH:MM" 문자열을 분 단위 구간 { start, end }으로 변환
+        function parseTimeIntervalMinutes(timeStr) {
+            const parts = String(timeStr || "").split("~").map((s) => s.trim());
+            const toMin = (raw) => {
+                const m = String(raw || "").match(/(\d{1,2})\s*:\s*(\d{1,2})/);
+                if (!m) return null;
+                const h = Math.max(0, Math.min(23, parseInt(m[1], 10)));
+                const min = Math.max(0, Math.min(59, parseInt(m[2], 10)));
+                return h * 60 + min;
+            };
+            const start = toMin(parts[0]);
+            const endRaw = toMin(parts[1]);
+            if (start === null) return { start: 600, end: 720 };
+            const end = endRaw === null || endRaw < start ? start : endRaw;
+            return { start, end };
+        }
+
+        // 두 시간 구간의 겹침 여부 확인 (폐구간 겹침: startA < endB && startB < endA, 또는 동일 시각 포인트)
+        function isTimeIntervalOverlapping(aTimeStr, bTimeStr) {
+            const a = parseTimeIntervalMinutes(aTimeStr);
+            const b = parseTimeIntervalMinutes(bTimeStr);
+            if (a.start === a.end || b.start === b.end) {
+                return a.start >= b.start && a.start <= b.end || b.start >= a.start && b.start <= a.end;
+            }
+            return a.start < b.end && b.start < a.end;
+        }
+
+        // 일정 목록을 시작 시각 -> 종료 시각 순으로 정렬하고, 기존 일정과의 겹침 항목을 반환
+        function sortScheduleListByTime(list, candidateEntry = null, excludeId = null) {
+            const baseList = Array.isArray(list) ? list : [];
+            const overlappingItems = candidateEntry
+                ? baseList.filter((item) => item && item.id !== excludeId && isTimeIntervalOverlapping(candidateEntry.time, item.time))
+                : [];
+
+            const sorted = [...baseList].sort((x, y) => {
+                const ix = parseTimeIntervalMinutes(x?.time);
+                const iy = parseTimeIntervalMinutes(y?.time);
+                if (ix.start !== iy.start) return ix.start - iy.start;
+                return ix.end - iy.end;
+            });
+
+            return { sorted, overlappingItems };
+        }
+
         function haversineKm(lat1, lng1, lat2, lng2) {
             const toRad = (deg) => (deg * Math.PI) / 180;
             const R = 6371;
@@ -1438,24 +1481,6 @@
                             <div class="flex items-center gap-1 shrink-0 no-print">
                                 <button
                                     type="button"
-                                    onclick="moveActivityOrder('${escapeHtml(item.id)}', -1)"
-                                    ${idx === 0 ? "disabled" : ""}
-                                    title="위로 이동"
-                                    class="px-1.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-slate-700"
-                                >
-                                    ↑
-                                </button>
-                                <button
-                                    type="button"
-                                    onclick="moveActivityOrder('${escapeHtml(item.id)}', 1)"
-                                    ${idx === items.length - 1 ? "disabled" : ""}
-                                    title="아래로 이동"
-                                    class="px-1.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold disabled:opacity-35 hover:bg-slate-100 dark:hover:bg-slate-700"
-                                >
-                                    ↓
-                                </button>
-                                <button
-                                    type="button"
                                     onclick="openActivityModal('${escapeHtml(item.id)}')"
                                     class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700"
                                 >
@@ -1477,51 +1502,6 @@
                     </div>
                 `;
             }).join("");
-        }
-
-        function moveActivityOrder(actId, delta) {
-            const dayStr = window.state.selectedDay;
-            const list = Array.isArray(window.state.schedule[dayStr]) ? window.state.schedule[dayStr] : [];
-            const fromIdx = list.findIndex((x) => x.id === actId);
-            if (fromIdx < 0) return;
-            const toIdx = fromIdx + delta;
-            if (toIdx < 0 || toIdx >= list.length) return;
-            const [moved] = list.splice(fromIdx, 1);
-            list.splice(toIdx, 0, moved);
-            renderScheduleList();
-            renderMap();
-            markUnsaved("일정 순서가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
-        }
-
-        function populateActivityOrderSelect(editId = null) {
-            const daySelect = document.getElementById("act-day");
-            const orderSelect = document.getElementById("act-order-pos");
-            if (!orderSelect) return;
-
-            const targetDay = daySelect?.value || window.state.selectedDay;
-            const list = Array.isArray(window.state.schedule[targetDay]) ? window.state.schedule[targetDay] : [];
-            const filtered = editId ? list.filter((x) => x.id !== editId) : list;
-
-            const options = [];
-            for (let i = 0; i <= filtered.length; i += 1) {
-                const label =
-                    i === 0
-                        ? `1번째 (맨 앞${filtered[0] ? ` · ${filtered[0].title} 앞` : ""})`
-                        : i === filtered.length
-                        ? `${i + 1}번째 (맨 뒤)`
-                        : `${i + 1}번째 (${filtered[i].title} 앞)`;
-                options.push(`<option value="${i}">${escapeHtml(label)}</option>`);
-            }
-            orderSelect.innerHTML = options.join("");
-
-            if (editId) {
-                const curIdx = list.findIndex((x) => x.id === editId);
-                if (curIdx >= 0) {
-                    orderSelect.value = String(Math.min(curIdx, filtered.length));
-                    return;
-                }
-            }
-            orderSelect.value = String(filtered.length);
         }
 
         function openActivityModal(editId = null) {
@@ -1574,7 +1554,6 @@
                         if (amtEl) amtEl.value = linkedBud ? String(linkedBud.amount) : "";
                         if (catEl) catEl.value = linkedBud?.category || "식비·맛집";
 
-                        populateActivityOrderSelect(target.id);
                         if (modalEl) modalEl.classList.remove("hidden");
                         return;
                     }
@@ -1604,7 +1583,6 @@
                 if (amtEl) amtEl.value = "";
                 if (catEl) catEl.value = "식비·맛집";
 
-                populateActivityOrderSelect(null);
                 if (modalEl) modalEl.classList.remove("hidden");
             } catch (err) {
                 showToast("일정 창을 여는 중 문제가 발생했습니다.");
@@ -1613,7 +1591,10 @@
 
         function closeActivityModal() {
             const modalEl = document.getElementById("activity-modal");
-            if (modalEl) modalEl.classList.add("hidden");
+            if (modalEl) {
+                modalEl.classList.add("hidden");
+                modalEl.style.display = "";
+            }
         }
 
         function openGoogleMapsSearch(prefix = "act") {
@@ -1751,9 +1732,12 @@
                 if (idx >= 0) curList.splice(idx, 1);
             }
 
-            const desiredPos = parseInt(document.getElementById("act-order-pos")?.value || String(window.state.schedule[targetDay].length), 10);
-            const clampedPos = Math.max(0, Math.min(window.state.schedule[targetDay].length, Number.isNaN(desiredPos) ? window.state.schedule[targetDay].length : desiredPos));
-            window.state.schedule[targetDay].splice(clampedPos, 0, entry);
+            const { sorted, overlappingItems } = sortScheduleListByTime(
+                [...window.state.schedule[targetDay], entry],
+                entry,
+                editId || null
+            );
+            window.state.schedule[targetDay] = sorted;
 
             const budgetAmt = document.getElementById("act-budget-amount")?.value;
             const budgetCat = document.getElementById("act-budget-category")?.value;
@@ -1766,35 +1750,49 @@
             renderMap();
             renderBudget();
 
-            const baseMsg = editId ? "일정이 수정되었습니다." : "새 일정이 반영되었습니다.";
+            const baseMsg = editId
+                ? "시간에 맞춰 일정이 수정·정렬되었습니다."
+                : "시간에 맞춰 새 일정이 자동 정렬 반영되었습니다.";
             const budgetMsg = syncedBudget ? " 예산 계산기에도 자동 반영되었습니다." : "";
-            markUnsaved(`${baseMsg}${budgetMsg} '저장하기'를 눌러 확정하세요.`);
+            const overlapMsg = overlappingItems.length
+                ? ` ⚠️ 시간이 겹치는 일정(${overlappingItems.map((o) => o.title).join(", ")})이 있어 시간 기준으로 우선 반영했습니다.`
+                : "";
+
+            markUnsaved(`${baseMsg}${budgetMsg}${overlapMsg} '저장하기'를 눌러 확정하세요.`);
         }
 
         function ensureLeafletMap() {
-            const mapEl = document.getElementById("sf-leaflet-map");
-            if (!mapEl || typeof L === "undefined") return false;
+            try {
+                const mapEl = document.getElementById("sf-leaflet-map");
+                if (!mapEl || typeof L === "undefined") return false;
 
-            if (!leafletMap) {
-                leafletMap = L.map(mapEl, {
-                    center: [37.795, -122.425],
-                    zoom: 12,
-                    zoomControl: true
-                });
+                if (!leafletMap) {
+                    leafletMap = L.map(mapEl, {
+                        center: [37.795, -122.425],
+                        zoom: 12,
+                        zoomControl: true
+                    });
 
-                L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-                    maxZoom: 19,
-                    attribution: "&copy; OpenStreetMap contributors"
-                }).addTo(leafletMap);
+                    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 19,
+                        attribution: "&copy; OpenStreetMap contributors"
+                    }).addTo(leafletMap);
 
-                routeLayerGroup = L.layerGroup().addTo(leafletMap);
-                markerLayerGroup = L.layerGroup().addTo(leafletMap);
+                    routeLayerGroup = L.layerGroup().addTo(leafletMap);
+                    markerLayerGroup = L.layerGroup().addTo(leafletMap);
+                }
+
+                setTimeout(() => {
+                    try {
+                        if (leafletMap) leafletMap.invalidateSize();
+                    } catch (_) {
+                        // 무시
+                    }
+                }, 60);
+                return true;
+            } catch (_) {
+                return false;
             }
-
-            setTimeout(() => {
-                if (leafletMap) leafletMap.invalidateSize();
-            }, 60);
-            return true;
         }
 
         function renderMap() {
@@ -1833,94 +1831,98 @@
             }
 
             if (!ensureLeafletMap()) return;
-            routeLayerGroup.clearLayers();
-            markerLayerGroup.clearLayers();
+            try {
+                routeLayerGroup.clearLayers();
+                markerLayerGroup.clearLayers();
 
-            const bounds = [];
-            const weightBase = Math.max(2.5, 4 * zoomScale);
+                const bounds = [];
+                const weightBase = Math.max(2.5, 4 * zoomScale);
 
-            const commonItems = items.filter((it) => (it.track || "both") === "both");
-            for (let i = 0; i < commonItems.length - 1; i += 1) {
-                const a = [commonItems[i].lat, commonItems[i].lng];
-                const b = [commonItems[i + 1].lat, commonItems[i + 1].lng];
-                L.polyline([a, b], {
-                    color: "#C85A32",
-                    weight: weightBase,
-                    opacity: 0.9
-                }).addTo(routeLayerGroup);
-            }
-
-            items.forEach((it, idx) => {
-                const track = it.track || "both";
-                const pt = [it.lat, it.lng];
-                bounds.push(pt);
-
-                if (track === "me" || track === "wife") {
-                    const lineColor = track === "me" ? "#0284C7" : "#EC4899";
-                    let prevCommon = null;
-                    for (let p = idx - 1; p >= 0; p -= 1) {
-                        if ((items[p].track || "both") === "both") {
-                            prevCommon = [items[p].lat, items[p].lng];
-                            break;
-                        }
-                    }
-                    let nextCommon = null;
-                    for (let n = idx + 1; n < items.length; n += 1) {
-                        if ((items[n].track || "both") === "both") {
-                            nextCommon = [items[n].lat, items[n].lng];
-                            break;
-                        }
-                    }
-
-                    if (prevCommon) {
-                        L.polyline([prevCommon, pt], {
-                            color: lineColor,
-                            weight: weightBase,
-                            opacity: 0.9,
-                            dashArray: "7, 7"
-                        }).addTo(routeLayerGroup);
-                    }
-                    if (nextCommon) {
-                        L.polyline([pt, nextCommon], {
-                            color: lineColor,
-                            weight: weightBase,
-                            opacity: 0.9,
-                            dashArray: "7, 7"
-                        }).addTo(routeLayerGroup);
-                    }
+                const commonItems = items.filter((it) => (it.track || "both") === "both");
+                for (let i = 0; i < commonItems.length - 1; i += 1) {
+                    const a = [commonItems[i].lat, commonItems[i].lng];
+                    const b = [commonItems[i + 1].lat, commonItems[i + 1].lng];
+                    L.polyline([a, b], {
+                        color: "#C85A32",
+                        weight: weightBase,
+                        opacity: 0.9
+                    }).addTo(routeLayerGroup);
                 }
 
-                const badgeColor = getTrackColor(track);
-                const icon = L.divIcon({
-                    className: "sf-leaflet-pin-wrap",
-                    html: `
-                        <div class="flex flex-col items-center">
-                            <div class="sf-pin-badge" style="background-color:${badgeColor}; transform: scale(${zoomScale});">
-                                ${escapeHtml(it.seqLabel)}
+                items.forEach((it, idx) => {
+                    const track = it.track || "both";
+                    const pt = [it.lat, it.lng];
+                    bounds.push(pt);
+
+                    if (track === "me" || track === "wife") {
+                        const lineColor = track === "me" ? "#0284C7" : "#EC4899";
+                        let prevCommon = null;
+                        for (let p = idx - 1; p >= 0; p -= 1) {
+                            if ((items[p].track || "both") === "both") {
+                                prevCommon = [items[p].lat, items[p].lng];
+                                break;
+                            }
+                        }
+                        let nextCommon = null;
+                        for (let n = idx + 1; n < items.length; n += 1) {
+                            if ((items[n].track || "both") === "both") {
+                                nextCommon = [items[n].lat, items[n].lng];
+                                break;
+                            }
+                        }
+
+                        if (prevCommon) {
+                            L.polyline([prevCommon, pt], {
+                                color: lineColor,
+                                weight: weightBase,
+                                opacity: 0.9,
+                                dashArray: "7, 7"
+                            }).addTo(routeLayerGroup);
+                        }
+                        if (nextCommon) {
+                            L.polyline([pt, nextCommon], {
+                                color: lineColor,
+                                weight: weightBase,
+                                opacity: 0.9,
+                                dashArray: "7, 7"
+                            }).addTo(routeLayerGroup);
+                        }
+                    }
+
+                    const badgeColor = getTrackColor(track);
+                    const icon = L.divIcon({
+                        className: "sf-leaflet-pin-wrap",
+                        html: `
+                            <div class="flex flex-col items-center">
+                                <div class="sf-pin-badge" style="background-color:${badgeColor}; transform: scale(${zoomScale});">
+                                    ${escapeHtml(it.seqLabel)}
+                                </div>
+                                <div class="sf-pin-label" style="transform: scale(${Math.max(0.85, Math.min(1.4, zoomScale))});">
+                                    ${escapeHtml(it.title)}
+                                </div>
                             </div>
-                            <div class="sf-pin-label" style="transform: scale(${Math.max(0.85, Math.min(1.4, zoomScale))});">
-                                ${escapeHtml(it.title)}
-                            </div>
+                        `,
+                        iconSize: [120, 48],
+                        iconAnchor: [60, 24]
+                    });
+
+                    const marker = L.marker(pt, { icon }).addTo(markerLayerGroup);
+                    marker.bindPopup(`
+                        <div class="text-xs space-y-1">
+                            <div class="font-extrabold">${escapeHtml(it.seqLabel)}. ${escapeHtml(it.title)}</div>
+                            <div class="text-slate-600">${escapeHtml(it.time || "")} · ${escapeHtml(it.location || "")}</div>
+                            ${it.desc ? `<div class="text-slate-500">${escapeHtml(it.desc)}</div>` : ""}
                         </div>
-                    `,
-                    iconSize: [120, 48],
-                    iconAnchor: [60, 24]
+                    `);
                 });
 
-                const marker = L.marker(pt, { icon }).addTo(markerLayerGroup);
-                marker.bindPopup(`
-                    <div class="text-xs space-y-1">
-                        <div class="font-extrabold">${escapeHtml(it.seqLabel)}. ${escapeHtml(it.title)}</div>
-                        <div class="text-slate-600">${escapeHtml(it.time || "")} · ${escapeHtml(it.location || "")}</div>
-                        ${it.desc ? `<div class="text-slate-500">${escapeHtml(it.desc)}</div>` : ""}
-                    </div>
-                `);
-            });
-
-            if (bounds.length === 1) {
-                leafletMap.setView(bounds[0], 13);
-            } else if (bounds.length > 1) {
-                leafletMap.fitBounds(bounds, { padding: [32, 32] });
+                if (bounds.length === 1) {
+                    leafletMap.setView(bounds[0], 13);
+                } else if (bounds.length > 1) {
+                    leafletMap.fitBounds(bounds, { padding: [32, 32] });
+                }
+            } catch (_) {
+                // 샌드박스 환경 타일/맵 예외 방어
             }
         }
 
@@ -2121,7 +2123,7 @@
             if (raw.schedule && typeof raw.schedule === "object") {
                 DAYS_META.forEach((d) => {
                     if (Array.isArray(raw.schedule[d.day])) {
-                        mergedSchedule[d.day] = raw.schedule[d.day];
+                        mergedSchedule[d.day] = sortScheduleListByTime(raw.schedule[d.day]).sorted;
                     }
                 });
             }
@@ -2376,7 +2378,10 @@
 
         function closeSyncModal() {
             const modal = document.getElementById("sync-modal");
-            if (modal) modal.classList.add("hidden");
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.style.display = "";
+            }
         }
 
         function selectDay(dayStr) {
@@ -2549,7 +2554,11 @@
         }
 
         function closeOptionModal() {
-            document.getElementById("option-modal").classList.add("hidden");
+            const modalEl = document.getElementById("option-modal");
+            if (modalEl) {
+                modalEl.classList.add("hidden");
+                modalEl.style.display = "";
+            }
         }
 
         function saveOptionForm(e) {
@@ -2628,7 +2637,7 @@
                 window.state.schedule[targetDay] = [];
             }
             const newActId = `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-            window.state.schedule[targetDay].push({
+            const newEntry = {
                 id: newActId,
                 time: opt.time || "14:00 ~ 16:00",
                 title: opt.title,
@@ -2637,7 +2646,13 @@
                 lng: typeof opt.lng === "number" ? opt.lng : -122.4074,
                 track: opt.track || "both",
                 desc: opt.desc || ""
-            });
+            };
+            const { sorted, overlappingItems } = sortScheduleListByTime(
+                [...window.state.schedule[targetDay], newEntry],
+                newEntry,
+                null
+            );
+            window.state.schedule[targetDay] = sorted;
 
             const optAmt = Number(opt.budgetAmount);
             if (Number.isFinite(optAmt) && optAmt > 0 && Array.isArray(window.state.budgetItems)) {
@@ -2660,7 +2675,10 @@
             renderScheduleList();
             renderMap();
             renderBudget();
-            markUnsaved(`"${opt.title}" 옵션이 ${targetDay} 일정에 추가되었습니다. '저장하기'를 눌러 확정하세요.`);
+            const overlapMsg = overlappingItems.length
+                ? ` ⚠️ 시간이 겹치는 일정(${overlappingItems.map((o) => o.title).join(", ")})이 있어 시간 기준으로 우선 반영했습니다.`
+                : "";
+            markUnsaved(`"${opt.title}" 옵션이 ${targetDay} 일정에 시간순으로 반영되었습니다.${overlapMsg} '저장하기'를 눌러 확정하세요.`);
         }
 
         function deleteOptionItem(optId) {
@@ -3245,6 +3263,53 @@
             markUnsaved("예산 항목이 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
+        function bindModalCloseHandlers() {
+            const modalConfigs = [
+                { id: "activity-modal", closeFn: closeActivityModal },
+                { id: "option-modal", closeFn: closeOptionModal },
+                { id: "sync-modal", closeFn: closeSyncModal }
+            ];
+            modalConfigs.forEach(({ id, closeFn }) => {
+                const modalEl = document.getElementById(id);
+                if (!modalEl || modalEl.dataset.closeBound === "1") return;
+                modalEl.dataset.closeBound = "1";
+                modalEl.addEventListener("click", (event) => {
+                    if (event.target === modalEl) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        closeFn();
+                        return;
+                    }
+                    const trigger = event.target instanceof Element ? event.target.closest("button") : null;
+                    if (!trigger || !modalEl.contains(trigger)) return;
+                    const label = (trigger.textContent || "").trim();
+                    if (label === "✕" || label === "취소") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        closeFn();
+                    }
+                }, true);
+            });
+        }
+
+        let appInitialized = false;
+        function initConciergeApp() {
+            if (appInitialized) return;
+            appInitialized = true;
+            try {
+                loadState();
+                ensureTimeSelectorsInitialized();
+                setupCoordPasteListeners();
+                bindModalCloseHandlers();
+                rerenderAllViews();
+                switchMainTab(window.state.activeTab || "schedule");
+                startRealtimeSyncLoop();
+            } catch (_) {
+                if (!window.state) window.state = createDefaultState();
+                rerenderAllViews();
+            }
+        }
+
         window.addEventListener("error", () => {
             try {
                 if (!window.state) window.state = createDefaultState();
@@ -3265,14 +3330,11 @@
             }
         });
 
-        window.addEventListener("DOMContentLoaded", () => {
-            loadState();
-            ensureTimeSelectorsInitialized();
-            setupCoordPasteListeners();
-            rerenderAllViews();
-            switchMainTab(window.state.activeTab || "schedule");
-            startRealtimeSyncLoop();
-        });
+        if (document.readyState === "loading") {
+            window.addEventListener("DOMContentLoaded", initConciergeApp);
+        } else {
+            initConciergeApp();
+        }
     </script>
 </body>
 </html>
