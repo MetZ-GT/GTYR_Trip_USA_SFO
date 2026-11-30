@@ -302,6 +302,14 @@
                 </button>
                 <button
                     type="button"
+                    id="main-tab-documents"
+                    onclick="switchMainTab('documents')"
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                >
+                    📁 필요 서류
+                </button>
+                <button
+                    type="button"
                     id="main-tab-logistics"
                     onclick="switchMainTab('logistics')"
                     class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -543,6 +551,80 @@
             </div>
 
             <div id="checklist-items-container" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+        </section>
+
+        <!-- 3-2. 여행 필요 서류 보관함 뷰 -->
+        <section id="view-documents" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm sm:text-base font-extrabold">📁 여행 필요 서류 보관함</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        비자·여권, IEDM 2026 학회 세션, 호텔 체크인, 항공권 등 필수 서류를 업로드하고 한눈에 확인하세요.
+                    </p>
+                </div>
+                <span id="documents-count-badge" class="px-2.5 py-1 rounded-full bg-sf-navy/10 dark:bg-slate-800 text-xs font-extrabold text-sf-navy dark:text-slate-200">
+                    총 0건 보관 중
+                </span>
+            </div>
+
+            <!-- 서류 업로드 및 등록 폼 -->
+            <div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5 no-print">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <select
+                        id="doc-category-input"
+                        aria-label="서류 카테고리"
+                        class="sm:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    >
+                        <option value="비자·여권">비자·여권</option>
+                        <option value="학회 참석 세션">학회 참석 세션</option>
+                        <option value="호텔 체크인">호텔 체크인</option>
+                        <option value="항공권">항공권</option>
+                        <option value="투어·기타">투어·기타</option>
+                    </select>
+                    <input
+                        id="doc-title-input"
+                        type="text"
+                        placeholder="서류명 (예: ESTA 승인서, IEDM 발표 세션표)"
+                        class="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <input
+                        id="doc-ref-input"
+                        type="text"
+                        placeholder="예약번호 / 세션 시간 메모 (선택)"
+                        class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-1 min-w-0">
+                        <label class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+                            📎 파일 첨부 (이미지/PDF)
+                            <input
+                                id="doc-file-input"
+                                type="file"
+                                accept="image/*,.pdf,.doc,.docx,.txt"
+                                onchange="handleDocFileSelection(event)"
+                                class="hidden"
+                            />
+                        </label>
+                        <span id="doc-selected-file-name" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            선택된 파일 없음 (파일 없이 메모만 등록 가능)
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onclick="addTravelDocument()"
+                        class="px-4 py-2 rounded-xl bg-sf-terracotta text-white text-xs font-bold shrink-0"
+                    >
+                        + 서류 보관함에 저장
+                    </button>
+                </div>
+            </div>
+
+            <!-- 서류 카테고리 필터 탭 -->
+            <div id="doc-category-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 no-print"></div>
+
+            <!-- 서류 목록 -->
+            <div id="documents-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
         </section>
 
         <!-- 4. 항공 · 숙소 · 교통 뷰 (제일 뒤 배치) -->
@@ -811,6 +893,34 @@
                     <div class="grid grid-cols-2 gap-2">
                         <input id="act-lat" type="number" step="any" value="37.7897" placeholder="위도 (Lat)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
                         <input id="act-lng" type="number" step="any" value="-122.4074" placeholder="경도 (Lng)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                    </div>
+                </div>
+
+                <!-- 일정 내 순서 위치 & 예산 계산기 연동 -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/50">
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold mb-1">일정 내 순서</label>
+                        <select id="act-order-pos" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"></select>
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold mb-1">예상 예산 (USD)</label>
+                        <input
+                            id="act-budget-amount"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="예: 45 (자동 연동)"
+                            class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                        />
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold mb-1">예산 카테고리</label>
+                        <select id="act-budget-category" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                            <option value="식비·맛집">식비·맛집</option>
+                            <option value="교통·이동">교통·이동</option>
+                            <option value="투어·입장">투어·입장</option>
+                            <option value="쇼핑·기타">쇼핑·기타</option>
+                        </select>
                     </div>
                 </div>
 
@@ -1716,11 +1826,12 @@
                 ...raw,
                 roomCode: String(raw.roomCode || base.roomCode).trim() || "SF2026-COUPLE",
                 selectedDay: DAYS_META.some((d) => d.day === raw.selectedDay) ? raw.selectedDay : base.selectedDay,
-                activeTab: ["schedule", "budget", "checklist", "logistics"].includes(raw.activeTab) ? raw.activeTab : "schedule",
+                activeTab: ["schedule", "budget", "checklist", "documents", "logistics"].includes(raw.activeTab) ? raw.activeTab : "schedule",
                 mapZoom: typeof raw.mapZoom === "number" && !Number.isNaN(raw.mapZoom) ? raw.mapZoom : 1,
                 schedule: mergedSchedule,
                 options: Array.isArray(raw.options) ? raw.options : base.options,
                 checklist: Array.isArray(raw.checklist) && raw.checklist.length ? raw.checklist : base.checklist,
+                documents: Array.isArray(raw.documents) ? raw.documents : createDefaultDocuments(),
                 budgetItems: Array.isArray(raw.budgetItems) ? raw.budgetItems : base.budgetItems,
                 logisticsNotes: Array.isArray(raw.logisticsNotes) ? raw.logisticsNotes : base.logisticsNotes,
                 updatedAt: Number(raw.updatedAt) || Date.now()
@@ -1795,10 +1906,519 @@
             renderOptionVault();
             renderBudget();
             renderChecklist();
+            renderDocuments();
             renderLogistics();
             if ((window.state?.activeTab || "schedule") === "schedule") {
                 renderMap();
             }
+        }
+        function haversineDistanceKm(lat1, lng1, lat2, lng2) {
+            const toRad = (deg) => (deg * Math.PI) / 180;
+            const R = 6371;
+            const dLat = toRad(lat2 - lat1);
+            const dLng = toRad(lng2 - lng1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        function computeTransitRecommendation(prevStop, curStop) {
+            if (!prevStop || !curStop) return null;
+            if (typeof prevStop.lat !== "number" || typeof curStop.lat !== "number") return null;
+
+            const distKm = haversineDistanceKm(prevStop.lat, prevStop.lng, curStop.lat, curStop.lng);
+            if (distKm < 0.08) {
+                return {
+                    recommendedMode: "동일 구역 도보 이동",
+                    durationText: "약 1~3분",
+                    costText: "$0",
+                    alternatives: "도보 1~3분 ($0)"
+                };
+            }
+
+            const combinedText = `${prevStop.location || ""} ${prevStop.title || ""} ${curStop.location || ""} ${curStop.title || ""}`.toLowerCase();
+
+            // 요세미티 장거리 이동
+            if (distKm > 80 || /yosemite|요세미티|tunnel view|el capitan/.test(combinedText)) {
+                const hrs = Math.max(1.5, distKm / 78);
+                const hInt = Math.floor(hrs);
+                const mInt = Math.round((hrs - hInt) * 60);
+                const durStr = hInt > 0 ? `약 ${hInt}시간 ${mInt > 0 ? mInt + "분" : ""}`.trim() : `약 ${mInt}분`;
+                return {
+                    recommendedMode: "투어 차량 / 렌터카",
+                    durationText: durStr,
+                    costText: "투어 포함 (개별 주유 약 $35~55)",
+                    alternatives: `투어 버스·렌트 ${durStr}`
+                };
+            }
+
+            // 소살리토 페리 구간
+            if (/sausalito|소살리토/.test(combinedText)) {
+                return {
+                    recommendedMode: "Golden Gate / Blue & Gold 페리",
+                    durationText: "약 30분",
+                    costText: "$14.00 /인 (Clipper $9.25)",
+                    alternatives: "페리 30분 ($9.25~14) · Uber 25분 (약 $38~48)"
+                };
+            }
+
+            // SFO 공항 구간
+            if (/sfo|국제공항|공항/.test(combinedText)) {
+                return {
+                    recommendedMode: "BART 직통열차 (추천) / Uber",
+                    durationText: "BART 32분 · Uber 25분",
+                    costText: "BART $10.55/인 · Uber 약 $42~55",
+                    alternatives: "BART 32분 ($10.55/인) · Uber 25분 ($42~55)"
+                };
+            }
+
+            // 도심 단거리 (~1.4km 이내)
+            if (distKm <= 1.4) {
+                const walkMin = Math.max(4, Math.round((distKm / 4.5) * 60));
+                const uberMin = Math.max(5, Math.round((distKm / 20) * 60 + 3));
+                return {
+                    recommendedMode: "도보 이동 (추천)",
+                    durationText: `약 ${walkMin}분 (${distKm.toFixed(1)}km)`,
+                    costText: "$0 (Uber 시 약 $10~14)",
+                    alternatives: `도보 ${walkMin}분 ($0) · Muni 10분 ($2.50) · Uber ${uberMin}분 ($10~14)`
+                };
+            }
+
+            // 도심 중거리 (1.4km ~ 5.5km)
+            if (distKm <= 5.5) {
+                const muniMin = Math.max(12, Math.round((distKm / 14) * 60 + 6));
+                const uberMin = Math.max(8, Math.round((distKm / 22) * 60 + 4));
+                const uberLow = Math.max(12, Math.round(9 + distKm * 2.4));
+                const uberHigh = uberLow + 5;
+                return {
+                    recommendedMode: "Muni 트램·버스 / 케이블카",
+                    durationText: `Muni 약 ${muniMin}분 · Uber 약 ${uberMin}분`,
+                    costText: `Muni $2.50 (패스 무료) · Uber $${uberLow}~${uberHigh}`,
+                    alternatives: `Muni ${muniMin}분 ($2.50) · Uber ${uberMin}분 ($${uberLow}~${uberHigh})`
+                };
+            }
+
+            // 시내 장거리 (금문교/골든게이트 파크 등 5.5km 이상)
+            const busMin = Math.max(25, Math.round((distKm / 16) * 60 + 8));
+            const carMin = Math.max(15, Math.round((distKm / 26) * 60 + 5));
+            const carLow = Math.max(18, Math.round(11 + distKm * 2.2));
+            const carHigh = carLow + 7;
+            return {
+                recommendedMode: "Uber / Lyft (시간 절약 추천)",
+                durationText: `차량 약 ${carMin}분 · Muni 약 ${busMin}분`,
+                costText: `Uber $${carLow}~${carHigh} · Muni $2.50/인`,
+                alternatives: `Uber ${carMin}분 ($${carLow}~${carHigh}) · Muni ${busMin}분 ($2.50)`
+            };
+        }
+
+        function findPrevStopForItem(items, idx) {
+            if (idx <= 0) return null;
+            const curTrack = items[idx].track || "both";
+            for (let p = idx - 1; p >= 0; p -= 1) {
+                const pTrack = items[p].track || "both";
+                if (curTrack === "both") {
+                    if (pTrack === "both") return items[p];
+                } else if (pTrack === curTrack || pTrack === "both") {
+                    return items[p];
+                }
+            }
+            return items[idx - 1] || null;
+        }
+
+        function moveActivityOrder(actId, delta) {
+            const dayStr = window.state.selectedDay;
+            const list = Array.isArray(window.state.schedule[dayStr]) ? window.state.schedule[dayStr] : [];
+            const idx = list.findIndex((x) => x.id === actId);
+            if (idx < 0) return;
+
+            const nextIdx = idx + delta;
+            if (nextIdx < 0 || nextIdx >= list.length) return;
+
+            const [moved] = list.splice(idx, 1);
+            list.splice(nextIdx, 0, moved);
+
+            renderScheduleList();
+            renderMap();
+            markUnsaved(`"${moved.title}" 일정 순서가 ${nextIdx + 1}번째로 조정되었습니다. '저장하기'를 눌러 확정하세요.`);
+        }
+
+        function renderScheduleList() {
+            const container = document.getElementById("schedule-list-container");
+            const heading = document.getElementById("schedule-list-heading");
+            if (!container) return;
+
+            const dayStr = window.state.selectedDay;
+            if (heading) heading.textContent = `${dayStr} 일정`;
+
+            const items = getNumberedItemsForDay(dayStr);
+            if (!items.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">등록된 일정이 없습니다. '+ 일정 추가'로 추가해 보세요.</p>`;
+                return;
+            }
+
+            container.innerHTML = items.map((item, idx) => {
+                const track = item.track || "both";
+                const color = getTrackColor(track);
+                const prevStop = findPrevStopForItem(items, idx);
+                const transit = computeTransitRecommendation(prevStop, item);
+                const hasBudget = typeof item.budgetAmount === "number" && item.budgetAmount > 0;
+
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span
+                                    style="background-color:${color}"
+                                    class="inline-flex items-center justify-center min-w-[26px] h-6 px-2 rounded-full text-white text-[11px] font-extrabold shrink-0"
+                                >
+                                    ${escapeHtml(item.seqLabel)}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                        ${escapeHtml(item.title)}
+                                    </div>
+                                    <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                        ${escapeHtml(item.time || "")} · ${escapeHtml(getTrackBadgeText(track))}
+                                        ${hasBudget ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold">$${Number(item.budgetAmount).toFixed(0)}</span>` : ""}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0 no-print">
+                                <button
+                                    type="button"
+                                    onclick="moveActivityOrder('${escapeHtml(item.id)}', -1)"
+                                    ${idx === 0 ? "disabled" : ""}
+                                    title="위로 순서 이동"
+                                    class="px-1.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35"
+                                >
+                                    ↑
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="moveActivityOrder('${escapeHtml(item.id)}', 1)"
+                                    ${idx === items.length - 1 ? "disabled" : ""}
+                                    title="아래로 순서 이동"
+                                    class="px-1.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35"
+                                >
+                                    ↓
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="openActivityModal('${escapeHtml(item.id)}')"
+                                    class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold hover:bg-slate-100 dark:hover:bg-slate-700"
+                                >
+                                    수정
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="deleteActivity('${escapeHtml(item.id)}')"
+                                    class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                                >
+                                    삭제
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="text-xs text-slate-600 dark:text-slate-300">
+                            📍 ${escapeHtml(item.location || "San Francisco")}
+                            ${item.desc ? `<span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(item.desc)}</span>` : ""}
+                        </div>
+
+                        ${
+                            transit
+                                ? `
+                                <div class="p-2 rounded-lg bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700/80 text-[11px] space-y-0.5">
+                                    <div class="flex flex-wrap items-center justify-between gap-1">
+                                        <span class="font-extrabold text-sf-bay">🧭 추천 이동: ${escapeHtml(transit.recommendedMode)}</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">⏱ ${escapeHtml(transit.durationText)} · 💵 ${escapeHtml(transit.costText)}</span>
+                                    </div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                                        비교 옵션: ${escapeHtml(transit.alternatives)}
+                                    </div>
+                                </div>
+                                `
+                                : ""
+                        }
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function populateActivityOrderSelect(dayStr, selectedIndex = null) {
+            const orderSel = document.getElementById("act-order-pos");
+            if (!orderSel) return;
+            const list = Array.isArray(window.state.schedule[dayStr]) ? window.state.schedule[dayStr] : [];
+            const totalSlots = selectedIndex !== null ? list.length : list.length + 1;
+            const targetIdx = selectedIndex !== null ? selectedIndex : list.length;
+
+            orderSel.innerHTML = Array.from({ length: Math.max(1, totalSlots) }, (_, i) => {
+                const label = i === 0
+                    ? "1번째 (맨 처음)"
+                    : i === totalSlots - 1
+                    ? `${i + 1}번째 (맨 마지막)`
+                    : `${i + 1}번째 위치`;
+                return `<option value="${i}" ${i === targetIdx ? "selected" : ""}>${label}</option>`;
+            }).join("");
+        }
+
+        function openActivityModal(editId = null) {
+            const daySelect = document.getElementById("act-day");
+            if (daySelect) {
+                daySelect.innerHTML = DAYS_META.map((m) =>
+                    `<option value="${escapeHtml(m.day)}" ${m.day === window.state.selectedDay ? "selected" : ""}>${escapeHtml(m.label)}</option>`
+                ).join("");
+                daySelect.onchange = () => {
+                    populateActivityOrderSelect(daySelect.value, null);
+                };
+            }
+
+            document.getElementById("act-place-results").innerHTML = "";
+            document.getElementById("act-place-query").value = "";
+
+            if (editId) {
+                const list = window.state.schedule[window.state.selectedDay] || [];
+                const idx = list.findIndex((x) => x.id === editId);
+                const target = idx >= 0 ? list[idx] : null;
+                if (target) {
+                    document.getElementById("activity-modal-title").textContent = "일정 수정";
+                    document.getElementById("act-edit-id").value = target.id;
+                    document.getElementById("act-day").value = window.state.selectedDay;
+                    document.getElementById("act-track").value = target.track || "both";
+                    setTimeRangeSelectors("act", target.time || "10:00 ~ 12:00", "10:00", "12:00");
+                    document.getElementById("act-title").value = target.title || "";
+                    document.getElementById("act-location").value = target.location || "";
+                    document.getElementById("act-lat").value = target.lat ?? 37.7897;
+                    document.getElementById("act-lng").value = target.lng ?? -122.4074;
+                    document.getElementById("act-desc").value = target.desc || "";
+                    document.getElementById("act-budget-amount").value =
+                        typeof target.budgetAmount === "number" && target.budgetAmount > 0 ? target.budgetAmount : "";
+                    document.getElementById("act-budget-category").value =
+                        target.budgetCategory || normalizeBudgetCategory("", target.title, target.desc);
+                    populateActivityOrderSelect(window.state.selectedDay, idx);
+                    document.getElementById("activity-modal").classList.remove("hidden");
+                    return;
+                }
+            }
+
+            document.getElementById("activity-modal-title").textContent = "새 일정 추가";
+            document.getElementById("act-edit-id").value = "";
+            document.getElementById("act-track").value = SPLIT_DAYS.has(window.state.selectedDay) ? "me" : "both";
+            setTimeRangeSelectors("act", "10:00 ~ 12:00", "10:00", "12:00");
+            document.getElementById("act-title").value = "";
+            document.getElementById("act-location").value = "";
+            document.getElementById("act-lat").value = "37.7897";
+            document.getElementById("act-lng").value = "-122.4074";
+            document.getElementById("act-desc").value = "";
+            document.getElementById("act-budget-amount").value = "";
+            document.getElementById("act-budget-category").value = "식비·맛집";
+            populateActivityOrderSelect(window.state.selectedDay, null);
+            document.getElementById("activity-modal").classList.remove("hidden");
+        }
+        function parseGoogleMapsCoords(rawInput) {
+            const text = String(rawInput || "").trim();
+            if (!text) return null;
+
+            // 1순위: 구글 지도 실제 핀(Place)의 정밀 좌표 (!3d위도!4d경도)
+            const bangMatches = [...text.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)];
+            if (bangMatches.length > 0) {
+                const last = bangMatches[bangMatches.length - 1];
+                const lat = Number(last[1]);
+                const lng = Number(last[2]);
+                if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                    return { lat, lng, source: "Google 핀 정밀 좌표(!3d/!4d)" };
+                }
+            }
+
+            // 2순위: 쿼리 파라미터 ?q=위도,경도 또는 ll=위도,경도 또는 center=위도,경도
+            const queryCoordMatch = text.match(/[?&](?:q|query|ll|center|sll)=(-?\d+\.\d+)\s*(?:,|%2C)\s*(-?\d+\.\d+)/i);
+            if (queryCoordMatch) {
+                const lat = Number(queryCoordMatch[1]);
+                const lng = Number(queryCoordMatch[2]);
+                if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                    return { lat, lng, source: "Google 쿼리 좌표" };
+                }
+            }
+
+            // 3순위: 지도 뷰포트 중심 좌표 (@위도,경도)
+            const atMatch = text.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+            if (atMatch) {
+                const lat = Number(atMatch[1]);
+                const lng = Number(atMatch[2]);
+                if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                    return { lat, lng, source: "Google 지도 중심 좌표(@)" };
+                }
+            }
+
+            // 4순위: 직접 입력한 "위도, 경도" 숫자 쌍
+            const pairMatch = text.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+            if (pairMatch) {
+                const lat = Number(pairMatch[1]);
+                const lng = Number(pairMatch[2]);
+                if (!Number.isNaN(lat) && !Number.isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                    return { lat, lng, source: "직접 좌표 입력" };
+                }
+            }
+
+            return null;
+        }
+
+        function searchOrApplyPlace(prefix = "act") {
+            const rawInput = (document.getElementById(`${prefix}-place-query`)?.value || "").trim();
+            const resultsEl = document.getElementById(`${prefix}-place-results`);
+            if (!rawInput) {
+                showToast("장소명이나 구글 지도 링크/좌표를 입력해 주세요.");
+                return;
+            }
+
+            const placeMatch = rawInput.match(/\/maps\/place\/([^/@?]+)/);
+            let extractedPlaceName = "";
+            if (placeMatch && placeMatch[1]) {
+                try {
+                    extractedPlaceName = decodeURIComponent(placeMatch[1].replace(/\+/g, " ")).trim();
+                } catch (_) {
+                    extractedPlaceName = placeMatch[1].replace(/\+/g, " ").trim();
+                }
+                if (extractedPlaceName && !document.getElementById(`${prefix}-location`).value.trim()) {
+                    document.getElementById(`${prefix}-location`).value = extractedPlaceName;
+                }
+            }
+
+            const parsedCoords = parseGoogleMapsCoords(rawInput);
+            if (parsedCoords) {
+                document.getElementById(`${prefix}-lat`).value = parsedCoords.lat.toFixed(6);
+                document.getElementById(`${prefix}-lng`).value = parsedCoords.lng.toFixed(6);
+                resultsEl.innerHTML = `<div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">${escapeHtml(parsedCoords.source)} 반영됨: ${parsedCoords.lat.toFixed(6)}, ${parsedCoords.lng.toFixed(6)}${extractedPlaceName ? ` (${escapeHtml(extractedPlaceName)})` : ""}</div>`;
+                showToast("구글 지도 정밀 좌표가 반영되었습니다.");
+                return;
+            }
+
+            if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(rawInput)) {
+                resultsEl.innerHTML = `<div class="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 space-y-1">
+                    <div class="font-bold">⚠️ 단축 URL(maps.app.goo.gl) 안내</div>
+                    <div>단축 링크 자체에는 좌표 숫자가 숨겨져 있습니다. 해당 링크를 브라우저에서 한 번 열어 주소창이 <strong>google.com/maps/place/...</strong>로 펼쳐진 뒤 전체 URL을 복사해 붙여넣으시면 정확한 위도·경도가 자동 추출됩니다.</div>
+                </div>`;
+                return;
+            }
+
+            const kw = (extractedPlaceName || rawInput).toLowerCase();
+            const matches = SF_PLACES_DB.filter((p) => p.name.toLowerCase().includes(kw));
+            if (matches.length) {
+                resultsEl.innerHTML = matches.map((m) => `
+                    <button
+                        type="button"
+                        onclick="selectDbPlace('${prefix}', '${escapeHtml(m.name)}', ${m.lat}, ${m.lng})"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-sf-bay flex items-center justify-between"
+                    >
+                        <span>📍 ${escapeHtml(m.name)}</span>
+                        <span class="text-[10px] text-slate-400">${m.lat.toFixed(4)}, ${m.lng.toFixed(4)}</span>
+                    </button>
+                `).join("");
+            } else {
+                if (!document.getElementById(`${prefix}-location`).value.trim()) {
+                    document.getElementById(`${prefix}-location`).value = extractedPlaceName || rawInput;
+                }
+                resultsEl.innerHTML = `<div class="text-[11px] text-slate-500">장소명이 입력되었습니다. Google 지도에서 장소를 클릭한 뒤 주소창의 전체 URL(<code>!3d...!4d...</code> 포함)을 붙여넣으면 정밀 좌표가 자동 입력됩니다.</div>`;
+            }
+        }
+        function syncActivityBudgetLink(activityEntry, dayStr) {
+            if (!Array.isArray(window.state.budgetItems)) {
+                window.state.budgetItems = [];
+            }
+            const linkedIdx = window.state.budgetItems.findIndex((b) => b.linkedActivityId === activityEntry.id);
+            const amt = Number(activityEntry.budgetAmount);
+
+            if (!Number.isNaN(amt) && amt > 0) {
+                const cat = normalizeBudgetCategory(
+                    activityEntry.budgetCategory,
+                    activityEntry.title,
+                    activityEntry.desc
+                );
+                const linkedPayload = {
+                    id: linkedIdx >= 0 ? window.state.budgetItems[linkedIdx].id : `bud-act-${activityEntry.id}`,
+                    linkedActivityId: activityEntry.id,
+                    category: cat,
+                    title: `[${dayStr}] ${activityEntry.title}`,
+                    amount: amt,
+                    note: `${activityEntry.location || "San Francisco"} · 일정 자동 연동`,
+                    checked: linkedIdx >= 0 ? window.state.budgetItems[linkedIdx].checked !== false : true
+                };
+                if (linkedIdx >= 0) {
+                    window.state.budgetItems[linkedIdx] = linkedPayload;
+                } else {
+                    window.state.budgetItems.unshift(linkedPayload);
+                }
+            } else if (linkedIdx >= 0) {
+                window.state.budgetItems.splice(linkedIdx, 1);
+            }
+        }
+
+        function saveActivityForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById("act-edit-id").value.trim();
+            const targetDay = document.getElementById("act-day").value || window.state.selectedDay;
+            const title = document.getElementById("act-title").value.trim();
+            if (!title) return;
+
+            const latVal = Number(document.getElementById("act-lat").value);
+            const lngVal = Number(document.getElementById("act-lng").value);
+            const selectedTimeRange = readTimeRangeSelectors("act", "10:00 ~ 12:00");
+            const rawBudget = Number(document.getElementById("act-budget-amount")?.value);
+            const budgetAmount = !Number.isNaN(rawBudget) && rawBudget > 0 ? rawBudget : 0;
+            const budgetCategory = document.getElementById("act-budget-category")?.value || "식비·맛집";
+            const desiredOrderIdx = parseInt(document.getElementById("act-order-pos")?.value ?? "-1", 10);
+
+            const entry = {
+                id: editId || `act-${Date.now()}`,
+                time: selectedTimeRange,
+                title,
+                location: document.getElementById("act-location").value.trim() || "San Francisco",
+                lat: Number.isNaN(latVal) ? 37.7897 : latVal,
+                lng: Number.isNaN(lngVal) ? -122.4074 : lngVal,
+                track: document.getElementById("act-track").value || "both",
+                desc: document.getElementById("act-desc").value.trim(),
+                budgetAmount,
+                budgetCategory
+            };
+
+            if (!Array.isArray(window.state.schedule[targetDay])) {
+                window.state.schedule[targetDay] = [];
+            }
+
+            if (editId) {
+                const curList = window.state.schedule[window.state.selectedDay] || [];
+                const idx = curList.findIndex((x) => x.id === editId);
+                if (idx >= 0) {
+                    curList.splice(idx, 1);
+                }
+                const targetList = window.state.schedule[targetDay];
+                const insertAt = !Number.isNaN(desiredOrderIdx) && desiredOrderIdx >= 0
+                    ? Math.min(desiredOrderIdx, targetList.length)
+                    : targetList.length;
+                targetList.splice(insertAt, 0, entry);
+            } else {
+                const targetList = window.state.schedule[targetDay];
+                const insertAt = !Number.isNaN(desiredOrderIdx) && desiredOrderIdx >= 0
+                    ? Math.min(desiredOrderIdx, targetList.length)
+                    : targetList.length;
+                targetList.splice(insertAt, 0, entry);
+            }
+
+            syncActivityBudgetLink(entry, targetDay);
+
+            window.state.selectedDay = targetDay;
+            closeActivityModal();
+            renderDayStrip();
+            renderScheduleList();
+            renderBudget();
+            renderMap();
+            const budgetToast = budgetAmount > 0 ? " (예산 계산기 자동 연동됨)" : "";
+            markUnsaved(
+                editId
+                    ? `일정이 수정되었습니다${budgetToast}. '저장하기'를 눌러 확정하세요.`
+                    : `새 일정이 반영되었습니다${budgetToast}. '저장하기'를 눌러 확정하세요.`
+            );
         }
 
         async function pullCloudNow(showFeedback = false) {
@@ -1936,6 +2556,9 @@
             if (idx < 0) return;
 
             const [removed] = list.splice(idx, 1);
+            if (Array.isArray(window.state.budgetItems)) {
+                window.state.budgetItems = window.state.budgetItems.filter((b) => b.linkedActivityId !== removed.id);
+            }
             if (!Array.isArray(window.state.options)) {
                 window.state.options = [];
             }
@@ -1952,6 +2575,7 @@
 
             renderScheduleList();
             renderOptionVault();
+            renderBudget();
             renderMap();
             markUnsaved("일정이 Option 보관함으로 이동되었습니다. '저장하기'를 눌러 확정하세요.");
         }
@@ -2272,180 +2896,264 @@
             markUnsaved("체크리스트 항목이 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
         }
 
-        const BUDGET_CATEGORIES = ["식비·맛집", "교통·이동", "투어·입장", "쇼핑·기타"];
-        let activeBudgetCategoryFilter = "전체";
+        const DOCUMENT_CATEGORIES = ["비자·여권", "학회 참석 세션", "호텔 체크인", "항공권", "투어·기타"];
+        let activeDocCategoryFilter = "전체";
+        let pendingUploadedFile = null;
 
-        function normalizeBudgetCategory(rawCat, title = "", note = "") {
-            if (BUDGET_CATEGORIES.includes(rawCat)) return rawCat;
-            const text = `${title} ${note}`.toLowerCase();
-            if (/식사|맛집|치오피노|커피|베이커리|디너|점심|저녁|간식|클램차우더|식비/.test(text)) return "식비·맛집";
-            if (/교통|muni|bart|우버|uber|페리|ferry|패스|passport|clipper|공항/.test(text)) return "교통·이동";
-            if (/투어|입장|요세미티|yosemite|알카트라즈|티켓|학회|iedm/.test(text)) return "투어·입장";
-            return "쇼핑·기타";
+        function createDefaultDocuments() {
+            return [
+                {
+                    id: "doc-def-1",
+                    category: "비자·여권",
+                    title: "미국 ESTA 승인 확인서 & 여권 사본",
+                    refNote: "입국심사 제시용 · 승인 상태 APPROVED 확인",
+                    fileName: "",
+                    fileType: "",
+                    fileDataUrl: "",
+                    uploadedAt: "기본 등록"
+                },
+                {
+                    id: "doc-def-2",
+                    category: "학회 참석 세션",
+                    title: "IEDM 2026 등록 확인서 & 발표/세션 일정표",
+                    refNote: "Moscone Center · 12/14(월)~12/16(수) 배지 수령",
+                    fileName: "",
+                    fileType: "",
+                    fileDataUrl: "",
+                    uploadedAt: "기본 등록"
+                },
+                {
+                    id: "doc-def-3",
+                    category: "호텔 체크인",
+                    title: "Grand Hyatt Union Square 바우처",
+                    refNote: "345 Stockton St · 체크인 12/11 ~ 체크아웃 12/17",
+                    fileName: "",
+                    fileType: "",
+                    fileDataUrl: "",
+                    uploadedAt: "기본 등록"
+                },
+                {
+                    id: "doc-def-4",
+                    category: "항공권",
+                    title: "인천(ICN) ↔ 샌프란시스코(SFO) E-Ticket",
+                    refNote: "12/11 09:45 SFO 도착 · 12/17 06:00 SFO 출발",
+                    fileName: "",
+                    fileType: "",
+                    fileDataUrl: "",
+                    uploadedAt: "기본 등록"
+                }
+            ];
         }
 
-        function selectBudgetCategoryFilter(cat) {
-            activeBudgetCategoryFilter = BUDGET_CATEGORIES.includes(cat) || cat === "전체" ? cat : "전체";
-            renderBudget();
+        function compressImageFileToDataUrl(file, maxWidth = 1200, quality = 0.72) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+                        const canvas = document.createElement("canvas");
+                        canvas.width = Math.round((img.width || maxWidth) * scale);
+                        canvas.height = Math.round((img.height || maxWidth) * scale);
+                        const ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL("image/jpeg", quality));
+                    };
+                    img.onerror = reject;
+                    img.src = reader.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
         }
 
-        function changeBudgetItemCategory(itemId, nextCategory) {
-            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
-            if (!target) return;
-            target.category = normalizeBudgetCategory(nextCategory, target.title, target.note);
-            renderBudget();
-            markUnsaved("예산 항목 카테고리가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        async function handleDocFileSelection(e) {
+            const file = e.target?.files?.[0];
+            const labelEl = document.getElementById("doc-selected-file-name");
+            if (!file) {
+                pendingUploadedFile = null;
+                if (labelEl) labelEl.textContent = "선택된 파일 없음 (파일 없이 메모만 등록 가능)";
+                return;
+            }
+
+            try {
+                let dataUrl = "";
+                if (file.type && file.type.startsWith("image/")) {
+                    dataUrl = await compressImageFileToDataUrl(file);
+                } else {
+                    if (file.size > 750 * 1024) {
+                        showToast("클라우드 동기화 안정성을 위해 750KB 이하 PDF/문서 또는 이미지 파일을 권장합니다.");
+                        e.target.value = "";
+                        pendingUploadedFile = null;
+                        if (labelEl) labelEl.textContent = "용량 초과 (750KB 이하 또는 이미지 캡처본 권장)";
+                        return;
+                    }
+                    dataUrl = await new Promise((resolve, reject) => {
+                        const r = new FileReader();
+                        r.onload = () => resolve(String(r.result || ""));
+                        r.onerror = reject;
+                        r.readAsDataURL(file);
+                    });
+                }
+
+                pendingUploadedFile = {
+                    fileName: file.name,
+                    fileType: file.type || "application/octet-stream",
+                    fileDataUrl: dataUrl
+                };
+                if (labelEl) labelEl.textContent = `첨부 준비됨: ${file.name}`;
+            } catch (_) {
+                pendingUploadedFile = null;
+                showToast("파일을 읽는 중 오류가 발생했습니다.");
+            }
         }
 
-        function toggleBudgetItem(itemId) {
-            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
-            if (!target) return;
-            target.checked = !target.checked;
-            renderBudget();
-            markUnsaved("예산 선택 항목이 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        function selectDocCategoryFilter(cat) {
+            activeDocCategoryFilter = DOCUMENT_CATEGORIES.includes(cat) || cat === "전체" ? cat : "전체";
+            renderDocuments();
         }
 
-        function renderBudget() {
-            const container = document.getElementById("budget-items-container");
-            const summaryEl = document.getElementById("budget-total-summary");
-            const categorySummaryEl = document.getElementById("budget-category-summary");
-            const tabsEl = document.getElementById("budget-category-tabs");
-            const rateInput = document.getElementById("exchange-rate-input");
+        function addTravelDocument() {
+            const cat = document.getElementById("doc-category-input")?.value || "비자·여권";
+            const titleInput = document.getElementById("doc-title-input");
+            const refInput = document.getElementById("doc-ref-input");
+            const fileInput = document.getElementById("doc-file-input");
+            const labelEl = document.getElementById("doc-selected-file-name");
+
+            const title = (titleInput?.value || "").trim() || (pendingUploadedFile?.fileName || "");
+            const refNote = (refInput?.value || "").trim();
+            if (!title) {
+                showToast("서류명을 입력하거나 파일을 첨부해 주세요.");
+                return;
+            }
+
+            if (!Array.isArray(window.state.documents)) {
+                window.state.documents = [];
+            }
+
+            window.state.documents.unshift({
+                id: `doc-${Date.now()}`,
+                category: DOCUMENT_CATEGORIES.includes(cat) ? cat : "투어·기타",
+                title,
+                refNote,
+                fileName: pendingUploadedFile?.fileName || "",
+                fileType: pendingUploadedFile?.fileType || "",
+                fileDataUrl: pendingUploadedFile?.fileDataUrl || "",
+                uploadedAt: new Date().toLocaleDateString("ko-KR")
+            });
+
+            if (titleInput) titleInput.value = "";
+            if (refInput) refInput.value = "";
+            if (fileInput) fileInput.value = "";
+            pendingUploadedFile = null;
+            if (labelEl) labelEl.textContent = "선택된 파일 없음 (파일 없이 메모만 등록 가능)";
+
+            renderDocuments();
+            markUnsaved("필요 서류가 보관함에 저장되었습니다. '저장하기'를 눌러 동기화하세요.");
+        }
+
+        function deleteTravelDocument(docId) {
+            window.state.documents = (window.state.documents || []).filter((d) => d.id !== docId);
+            renderDocuments();
+            markUnsaved("서류가 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function openTravelDocumentFile(docId) {
+            const target = (window.state.documents || []).find((d) => d.id === docId);
+            if (!target || !target.fileDataUrl) return;
+            const win = window.open("", "_blank", "noopener,noreferrer");
+            if (!win) {
+                showToast("팝업 차단을 해제하면 첨부 서류를 새 창에서 바로 볼 수 있습니다.");
+                return;
+            }
+            if (target.fileType && target.fileType.startsWith("image/")) {
+                win.document.write(`<title>${escapeHtml(target.title)}</title><body style="margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="${target.fileDataUrl}" style="max-width:100%;max-height:100vh;object-fit:contain;" /></body>`);
+            } else {
+                win.document.write(`<title>${escapeHtml(target.title)}</title><iframe src="${target.fileDataUrl}" style="width:100%;height:100vh;border:none;"></iframe>`);
+            }
+        }
+
+        function renderDocuments() {
+            const tabsEl = document.getElementById("doc-category-tabs");
+            const container = document.getElementById("documents-list-container");
+            const countBadge = document.getElementById("documents-count-badge");
             if (!container) return;
 
-            const rate = Math.max(1, Number(rateInput?.value) || 1400);
-            const rawItems = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
-            const items = rawItems.map((it) => ({
-                ...it,
-                category: normalizeBudgetCategory(it.category, it.title, it.note)
-            }));
+            const docs = Array.isArray(window.state?.documents) ? window.state.documents : [];
+            if (countBadge) countBadge.textContent = `총 ${docs.length}건 보관 중`;
 
-            const checkedTotal = items
-                .filter((it) => it.checked !== false)
-                .reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-            const krwTotal = Math.round(checkedTotal * rate).toLocaleString("ko-KR");
-
-            if (summaryEl) {
-                summaryEl.textContent = `선택 항목 총 예산: $${checkedTotal.toFixed(2)} (약 ₩${krwTotal})`;
-            }
-
-            // 카테고리별 총 예산(선택 항목 기준 + 전체 항목 기준 표시) 요약 카드
-            if (categorySummaryEl) {
-                categorySummaryEl.innerHTML = BUDGET_CATEGORIES.map((cat) => {
-                    const catItems = items.filter((it) => it.category === cat);
-                    const catCheckedUsd = catItems
-                        .filter((it) => it.checked !== false)
-                        .reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-                    const catAllUsd = catItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-                    const catKrw = Math.round(catCheckedUsd * rate).toLocaleString("ko-KR");
-                    const isSelectedFilter = activeBudgetCategoryFilter === cat;
-
-                    return `
-                        <button
-                            type="button"
-                            onclick="selectBudgetCategoryFilter('${escapeHtml(cat)}')"
-                            class="text-left p-2.5 rounded-xl border transition ${
-                                isSelectedFilter
-                                    ? "border-sf-terracotta bg-sf-terracotta/10 dark:bg-sf-terracotta/15"
-                                    : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700"
-                            }"
-                        >
-                            <div class="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                                <span class="truncate">${escapeHtml(cat)}</span>
-                                <span class="shrink-0">${catItems.length}건</span>
-                            </div>
-                            <div class="text-xs sm:text-sm font-extrabold text-sf-navy dark:text-white mt-0.5">
-                                $${catCheckedUsd.toFixed(2)}
-                            </div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                약 ₩${catKrw} · 전체 $${catAllUsd.toFixed(0)}
-                            </div>
-                        </button>
-                    `;
-                }).join("");
-            }
-
-            // 카테고리 필터 탭 렌더링
             if (tabsEl) {
-                const filterTabs = ["전체", ...BUDGET_CATEGORIES];
-                tabsEl.innerHTML = filterTabs.map((tab) => {
-                    const isActive = activeBudgetCategoryFilter === tab;
-                    const count = tab === "전체"
-                        ? items.length
-                        : items.filter((it) => it.category === tab).length;
+                const tabs = ["전체", ...DOCUMENT_CATEGORIES];
+                tabsEl.innerHTML = tabs.map((tab) => {
+                    const isActive = activeDocCategoryFilter === tab;
+                    const cnt = tab === "전체" ? docs.length : docs.filter((d) => d.category === tab).length;
                     return `
                         <button
                             type="button"
-                            onclick="selectBudgetCategoryFilter('${escapeHtml(tab)}')"
+                            onclick="selectDocCategoryFilter('${escapeHtml(tab)}')"
                             class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 transition ${
                                 isActive
                                     ? "bg-sf-navy text-white"
                                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                             }"
                         >
-                            ${escapeHtml(tab)} (${count})
+                            ${escapeHtml(tab)} (${cnt})
                         </button>
                     `;
                 }).join("");
             }
 
-            const visibleItems = activeBudgetCategoryFilter === "전체"
-                ? items
-                : items.filter((it) => it.category === activeBudgetCategoryFilter);
+            const visibleDocs = activeDocCategoryFilter === "전체"
+                ? docs
+                : docs.filter((d) => d.category === activeDocCategoryFilter);
 
-            if (!visibleItems.length) {
-                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">선택한 카테고리에 등록된 예산 항목이 없습니다.</p>`;
+            if (!visibleDocs.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center md:col-span-2">해당 카테고리에 등록된 서류가 없습니다.</p>`;
                 return;
             }
 
-            container.innerHTML = visibleItems.map((item) => {
-                const isChecked = item.checked !== false;
-                const amt = Number(item.amount) || 0;
-                const krwAmt = Math.round(amt * rate).toLocaleString("ko-KR");
-                const categorySelectHtml = BUDGET_CATEGORIES.map(
-                    (c) => `<option value="${escapeHtml(c)}" ${item.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`
-                ).join("");
-
+            container.innerHTML = visibleDocs.map((d) => {
+                const hasFile = Boolean(d.fileDataUrl);
+                const isImage = hasFile && d.fileType && d.fileType.startsWith("image/");
                 return `
-                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
-                            <input
-                                type="checkbox"
-                                ${isChecked ? "checked" : ""}
-                                onchange="toggleBudgetItem('${escapeHtml(item.id)}')"
-                                class="w-4 h-4 rounded accent-sf-terracotta shrink-0"
-                            />
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sf-bay/15 text-sf-bay shrink-0">
-                                        ${escapeHtml(item.category)}
+                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col justify-between gap-2.5">
+                        <div class="space-y-1.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-sf-terracotta/15 text-sf-terracotta mb-1">
+                                        ${escapeHtml(d.category || "투어·기타")}
                                     </span>
-                                    <span class="text-xs font-extrabold ${isChecked ? "text-slate-900 dark:text-white" : "line-through text-slate-400"} truncate">
-                                        ${escapeHtml(item.title)}
-                                    </span>
+                                    <h3 class="text-xs font-extrabold text-slate-900 dark:text-white break-words">
+                                        ${escapeHtml(d.title)}
+                                    </h3>
                                 </div>
-                                ${item.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(item.note)}</div>` : ""}
+                                <button
+                                    type="button"
+                                    onclick="deleteTravelDocument('${escapeHtml(d.id)}')"
+                                    class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 shrink-0 no-print"
+                                >
+                                    삭제
+                                </button>
                             </div>
-                        </label>
-                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                            <select
-                                aria-label="항목 카테고리 변경"
-                                onchange="changeBudgetItemCategory('${escapeHtml(item.id)}', this.value)"
-                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold no-print"
-                            >
-                                ${categorySelectHtml}
-                            </select>
-                            <div class="text-right">
-                                <div class="text-xs font-extrabold text-sf-navy dark:text-white">$${amt.toFixed(2)}</div>
-                                <div class="text-[11px] text-slate-500">₩${krwAmt}</div>
-                            </div>
-                            <button
-                                type="button"
-                                onclick="deleteBudgetItem('${escapeHtml(item.id)}')"
-                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 no-print"
-                            >
-                                삭제
-                            </button>
+                            ${d.refNote ? `<p class="text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(d.refNote)}</p>` : ""}
+                            ${
+                                isImage
+                                    ? `<img src="${d.fileDataUrl}" alt="${escapeHtml(d.title)}" onclick="openTravelDocumentFile('${escapeHtml(d.id)}')" class="w-full h-32 object-cover rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer" />`
+                                    : ""
+                            }
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 text-[11px]">
+                            <span class="text-slate-400 truncate">
+                                ${d.fileName ? `📎 ${escapeHtml(d.fileName)}` : `등록: ${escapeHtml(d.uploadedAt || "")}`}
+                            </span>
+                            ${
+                                hasFile
+                                    ? `<div class="flex items-center gap-1.5 shrink-0">
+                                        <button type="button" onclick="openTravelDocumentFile('${escapeHtml(d.id)}')" class="px-2.5 py-1 rounded-lg bg-sf-bay text-white font-bold">열기</button>
+                                        <a href="${d.fileDataUrl}" download="${escapeHtml(d.fileName || d.title)}" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-bold">저장</a>
+                                      </div>`
+                                    : `<span class="text-slate-400 font-semibold">메모 서류</span>`
+                            }
                         </div>
                     </div>
                 `;
@@ -2453,7 +3161,7 @@
         }
 
         function switchMainTab(tabName) {
-            const validTabs = ["schedule", "budget", "checklist", "logistics"];
+            const validTabs = ["schedule", "budget", "checklist", "documents", "logistics"];
             const nextTab = validTabs.includes(tabName) ? tabName : "schedule";
             if (window.state) window.state.activeTab = nextTab;
 
@@ -2488,9 +3196,179 @@
                 renderBudget();
             } else if (nextTab === "checklist") {
                 renderChecklist();
+            } else if (nextTab === "documents") {
+                renderDocuments();
             } else if (nextTab === "logistics") {
                 renderLogistics();
             }
+        }
+
+        const BUDGET_CATEGORIES = ["식비·맛집", "교통·이동", "투어·입장", "쇼핑·기타"];
+        let activeBudgetCategoryFilter = "전체";
+
+        function normalizeBudgetCategory(rawCategory, title = "", note = "") {
+            if (BUDGET_CATEGORIES.includes(rawCategory)) return rawCategory;
+            const combined = `${title} ${note}`.toLowerCase();
+            if (/식사|맛집|디너|점심|아침|치오피노|클램차우더|커피|베이커리|간식|카페|sotto mare|ferry building/.test(combined)) {
+                return "식비·맛집";
+            }
+            if (/muni|bart|우버|uber|페리|이동|교통|공항|패스|clipper|렌트|주유/.test(combined)) {
+                return "교통·이동";
+            }
+            if (/요세미티|투어|입장|뮤지엄|박물관|학회|iedm|티켓|바우처/.test(combined)) {
+                return "투어·입장";
+            }
+            return "쇼핑·기타";
+        }
+
+        function selectBudgetCategoryFilter(cat) {
+            activeBudgetCategoryFilter = cat === "전체" || BUDGET_CATEGORIES.includes(cat) ? cat : "전체";
+            renderBudget();
+        }
+
+        function toggleBudgetItem(itemId) {
+            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
+            if (!target) return;
+            target.checked = target.checked === false;
+            renderBudget();
+            markUnsaved("예산 선택 상태가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function changeBudgetItemCategory(itemId, nextCategory) {
+            const target = (window.state.budgetItems || []).find((i) => i.id === itemId);
+            if (!target || !BUDGET_CATEGORIES.includes(nextCategory)) return;
+            target.category = nextCategory;
+            renderBudget();
+            markUnsaved("예산 카테고리가 변경되었습니다. '저장하기'를 눌러 확정하세요.");
+        }
+
+        function renderBudget() {
+            const container = document.getElementById("budget-items-container");
+            const summaryEl = document.getElementById("budget-total-summary");
+            const catSummaryEl = document.getElementById("budget-category-summary");
+            const catTabsEl = document.getElementById("budget-category-tabs");
+            const rateInput = document.getElementById("exchange-rate-input");
+            if (!container) return;
+
+            const rate = Math.max(1, Number(rateInput?.value) || 1400);
+            const rawItems = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
+            const items = rawItems.map((it) => ({
+                ...it,
+                category: normalizeBudgetCategory(it.category, it.title, it.note)
+            }));
+
+            const checkedTotal = items
+                .filter((it) => it.checked !== false)
+                .reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+            const krwTotal = Math.round(checkedTotal * rate).toLocaleString("ko-KR");
+
+            if (summaryEl) {
+                summaryEl.textContent = `선택 항목 총 예산: $${checkedTotal.toFixed(2)} (약 ₩${krwTotal})`;
+            }
+
+            if (catSummaryEl) {
+                catSummaryEl.innerHTML = BUDGET_CATEGORIES.map((cat) => {
+                    const catItems = items.filter((it) => it.category === cat);
+                    const catCheckedSum = catItems
+                        .filter((it) => it.checked !== false)
+                        .reduce((s, it) => s + (Number(it.amount) || 0), 0);
+                    const catKrw = Math.round(catCheckedSum * rate).toLocaleString("ko-KR");
+                    const isSelected = activeBudgetCategoryFilter === cat;
+                    return `
+                        <button
+                            type="button"
+                            onclick="selectBudgetCategoryFilter('${escapeHtml(cat)}')"
+                            class="p-2.5 rounded-xl border text-left transition ${
+                                isSelected
+                                    ? "border-sf-terracotta bg-sf-terracotta/10 dark:bg-sf-terracotta/20"
+                                    : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-slate-300"
+                            }"
+                        >
+                            <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${escapeHtml(cat)} (${catItems.length})</div>
+                            <div class="text-xs font-extrabold text-sf-navy dark:text-white mt-0.5">$${catCheckedSum.toFixed(2)}</div>
+                            <div class="text-[10px] text-slate-500">₩${catKrw}</div>
+                        </button>
+                    `;
+                }).join("");
+            }
+
+            if (catTabsEl) {
+                const tabs = ["전체", ...BUDGET_CATEGORIES];
+                catTabsEl.innerHTML = tabs.map((tab) => {
+                    const isActive = activeBudgetCategoryFilter === tab;
+                    const cnt = tab === "전체" ? items.length : items.filter((it) => it.category === tab).length;
+                    return `
+                        <button
+                            type="button"
+                            onclick="selectBudgetCategoryFilter('${escapeHtml(tab)}')"
+                            class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap shrink-0 transition ${
+                                isActive
+                                    ? "bg-sf-navy text-white"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }"
+                        >
+                            ${escapeHtml(tab)} (${cnt})
+                        </button>
+                    `;
+                }).join("");
+            }
+
+            const visibleItems = activeBudgetCategoryFilter === "전체"
+                ? items
+                : items.filter((it) => it.category === activeBudgetCategoryFilter);
+
+            if (!visibleItems.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">해당 카테고리에 등록된 예산 항목이 없습니다.</p>`;
+                return;
+            }
+
+            container.innerHTML = visibleItems.map((item) => {
+                const isChecked = item.checked !== false;
+                const amt = Number(item.amount) || 0;
+                const krwAmt = Math.round(amt * rate).toLocaleString("ko-KR");
+                const catSelectOptions = BUDGET_CATEGORIES.map(
+                    (c) => `<option value="${escapeHtml(c)}" ${c === item.category ? "selected" : ""}>${escapeHtml(c)}</option>`
+                ).join("");
+
+                return `
+                    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <label class="flex items-start gap-2.5 min-w-0 cursor-pointer flex-1">
+                            <input
+                                type="checkbox"
+                                ${isChecked ? "checked" : ""}
+                                onchange="toggleBudgetItem('${escapeHtml(item.id)}')"
+                                class="mt-0.5 w-4 h-4 rounded accent-sf-terracotta shrink-0"
+                            />
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold ${isChecked ? "text-slate-900 dark:text-white" : "line-through text-slate-400"} break-words">
+                                    ${escapeHtml(item.title)}
+                                </div>
+                                ${item.note ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-0.5">${escapeHtml(item.note)}</div>` : ""}
+                            </div>
+                        </label>
+                        <div class="flex items-center justify-end gap-2 shrink-0">
+                            <select
+                                aria-label="항목 카테고리 변경"
+                                onchange="changeBudgetItemCategory('${escapeHtml(item.id)}', this.value)"
+                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold no-print"
+                            >
+                                ${catSelectOptions}
+                            </select>
+                            <div class="text-right min-w-[74px]">
+                                <div class="text-xs font-extrabold text-sf-navy dark:text-white">$${amt.toFixed(2)}</div>
+                                <div class="text-[10px] text-slate-500">₩${krwAmt}</div>
+                            </div>
+                            <button
+                                type="button"
+                                onclick="deleteBudgetItem('${escapeHtml(item.id)}')"
+                                class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 no-print"
+                            >
+                                삭제
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
         }
 
         function addBudgetItem() {
@@ -2563,6 +3441,7 @@
             renderOptionVault();
             renderLogistics();
             renderChecklist();
+            renderDocuments();
             renderBudget();
             switchMainTab(window.state.activeTab || "schedule");
             startRealtimeSyncLoop();
