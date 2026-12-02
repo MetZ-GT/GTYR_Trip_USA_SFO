@@ -8,6 +8,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    fontFamily: { sans: ["Inter", "sans-serif"] },
+                    colors: {
+                        "sf-navy": "#0F172A",
+                        "sf-terracotta": "#C85A32",
+                        "sf-bay": "#0284C7",
+                        "sf-rose": "#EC4899"
+                    }
+                }
+            }
+        };
+    </script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -112,23 +128,39 @@
                 } catch (err) {
                     return { ok: false, payload: null, detail: err?.message || "클라우드 읽기 실패" };
                 }
-            }
-        };
-    </script>
-    <script>
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ["Inter", "sans-serif"]
-                    },
-                    colors: {
-                        "sf-navy": "#0F172A",
-                        "sf-terracotta": "#C85A32",
-                        "sf-bay": "#0284C7",
-                        "sf-rose": "#EC4899"
-                    }
+            },
+            async writeDocAttachment(roomKey, docId, fileDataUrl, fileName, fileType) {
+                const ctx = await ensureCloudDbReady();
+                if (!ctx || !ctx.db || !ctx.uid || !fileDataUrl) return false;
+                try {
+                    const safeRoom = encodeURIComponent(String(roomKey || "SF2026_COUPLE"));
+                    const safeDoc = encodeURIComponent(String(docId || ""));
+                    const docRef = doc(ctx.db, "artifacts", appId, "public", "data", "sf_concierge_attachments", `${safeRoom}__${safeDoc}`);
+                    await setDoc(docRef, {
+                        roomKey: String(roomKey || ""),
+                        docId: String(docId || ""),
+                        fileDataUrl: String(fileDataUrl),
+                        fileName: String(fileName || ""),
+                        fileType: String(fileType || ""),
+                        updatedAt: Date.now()
+                    });
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            },
+            async readDocAttachment(roomKey, docId) {
+                const ctx = await ensureCloudDbReady();
+                if (!ctx || !ctx.db || !ctx.uid) return null;
+                try {
+                    const safeRoom = encodeURIComponent(String(roomKey || "SF2026_COUPLE"));
+                    const safeDoc = encodeURIComponent(String(docId || ""));
+                    const docRef = doc(ctx.db, "artifacts", appId, "public", "data", "sf_concierge_attachments", `${safeRoom}__${safeDoc}`);
+                    const snap = await getDoc(docRef);
+                    if (!snap.exists()) return null;
+                    return snap.data() || null;
+                } catch (_) {
+                    return null;
                 }
             }
         };
@@ -978,6 +1010,92 @@
         let pendingPastedDocImage = null;
         let currentPreviewDocId = null;
         let currentPreviewBlobUrl = null;
+        let hasUnsavedChanges = false;
+        const docBinaryMemoryCache = new Map();
+
+        const DOC_IDB_NAME = "sf_concierge_docs_idb_v1";
+        const DOC_IDB_STORE = "attachments";
+
+        function openDocAttachmentsDb() {
+            return new Promise((resolve) => {
+                if (typeof indexedDB === "undefined") {
+                    resolve(null);
+                    return;
+                }
+                try {
+                    const req = indexedDB.open(DOC_IDB_NAME, 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(DOC_IDB_STORE)) {
+                            db.createObjectStore(DOC_IDB_STORE, { keyPath: "id" });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                } catch (_) {
+                    resolve(null);
+                }
+            });
+        }
+
+        async function saveDocAttachmentToLocalDb(docId, fileDataUrl, fileName = "", fileType = "") {
+            if (!docId || !fileDataUrl) return false;
+            docBinaryMemoryCache.set(docId, fileDataUrl);
+            const db = await openDocAttachmentsDb();
+            if (!db) return false;
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(DOC_IDB_STORE, "readwrite");
+                    tx.objectStore(DOC_IDB_STORE).put({
+                        id: String(docId),
+                        fileDataUrl: String(fileDataUrl),
+                        fileName: String(fileName || ""),
+                        fileType: String(fileType || ""),
+                        updatedAt: Date.now()
+                    });
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = () => resolve(false);
+                } catch (_) {
+                    resolve(false);
+                }
+            });
+        }
+
+        async function loadDocAttachmentFromLocalDb(docId) {
+            if (!docId) return "";
+            if (docBinaryMemoryCache.has(docId)) {
+                return docBinaryMemoryCache.get(docId) || "";
+            }
+            const db = await openDocAttachmentsDb();
+            if (!db) return "";
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(DOC_IDB_STORE, "readonly");
+                    const req = tx.objectStore(DOC_IDB_STORE).get(String(docId));
+                    req.onsuccess = () => {
+                        const val = req.result?.fileDataUrl || "";
+                        if (val) docBinaryMemoryCache.set(docId, val);
+                        resolve(val);
+                    };
+                    req.onerror = () => resolve("");
+                } catch (_) {
+                    resolve("");
+                }
+            });
+        }
+
+        async function deleteDocAttachmentFromLocalDb(docId) {
+            if (!docId) return;
+            docBinaryMemoryCache.delete(docId);
+            const db = await openDocAttachmentsDb();
+            if (!db) return;
+            try {
+                const tx = db.transaction(DOC_IDB_STORE, "readwrite");
+                tx.objectStore(DOC_IDB_STORE).delete(String(docId));
+            } catch (_) {
+                // 무시
+            }
+        }
 
         const BUDGET_CATEGORIES = ["식비·맛집", "교통·이동", "투어·입장", "쇼핑·기타"];
         const DOCUMENT_CATEGORIES = ["비자·여권", "학회 참석 세션", "호텔 체크인", "항공권", "투어·기타"];
@@ -2174,6 +2292,7 @@
         }
 
         function markUnsaved(msg) {
+            hasUnsavedChanges = true;
             updateSavedStatusUI("저장 대기 중 (미저장)", true);
             if (msg) showToast(msg);
         }
@@ -2192,18 +2311,20 @@
             const rawDocs = Array.isArray(raw.documents) ? raw.documents : base.documents;
             const localDocs = Array.isArray(window.state?.documents) ? window.state.documents : [];
             const mergedDocs = rawDocs.map((docItem) => {
-                if (docItem && !docItem.fileDataUrl && localDocs.length) {
-                    const matchedLocal = localDocs.find((ld) => ld.id === docItem.id && ld.fileDataUrl);
-                    if (matchedLocal) {
-                        return {
-                            ...docItem,
-                            fileDataUrl: matchedLocal.fileDataUrl,
-                            fileName: docItem.fileName || matchedLocal.fileName,
-                            fileType: docItem.fileType || matchedLocal.fileType
-                        };
-                    }
+                if (!docItem) return docItem;
+                const cachedUrl = docBinaryMemoryCache.get(docItem.id) || "";
+                const matchedLocal = localDocs.find((ld) => ld.id === docItem.id);
+                const resolvedDataUrl = docItem.fileDataUrl || cachedUrl || matchedLocal?.fileDataUrl || "";
+                if (resolvedDataUrl) {
+                    docBinaryMemoryCache.set(docItem.id, resolvedDataUrl);
                 }
-                return docItem;
+                return {
+                    ...docItem,
+                    hasAttachment: Boolean(docItem.hasAttachment || resolvedDataUrl || docItem.fileName),
+                    fileDataUrl: resolvedDataUrl,
+                    fileName: docItem.fileName || matchedLocal?.fileName || "",
+                    fileType: docItem.fileType || matchedLocal?.fileType || ""
+                };
             });
 
             return {
@@ -2223,7 +2344,7 @@
             };
         }
 
-        function buildCloudSafeState(st) {
+        function buildMetadataOnlyState(st) {
             const safeDocs = (Array.isArray(st?.documents) ? st.documents : []).map((d) => ({
                 id: d.id,
                 category: d.category,
@@ -2232,7 +2353,8 @@
                 note: d.note || "",
                 fileName: d.fileName || "",
                 fileType: d.fileType || "",
-                fileDataUrl: d.fileDataUrl && d.fileDataUrl.length <= 240000 ? d.fileDataUrl : "",
+                hasAttachment: Boolean(d.hasAttachment || d.fileDataUrl || docBinaryMemoryCache.has(d.id)),
+                fileDataUrl: "",
                 createdAt: d.createdAt || ""
             }));
             return {
@@ -2242,37 +2364,83 @@
         }
 
         function saveStateToLocal(st) {
+            const metaState = buildMetadataOnlyState(st);
+            const metaPayload = JSON.stringify(metaState);
+            const roomKey = getSanitizedRoomKey(st.roomCode);
             try {
-                const payload = JSON.stringify(st);
-                localStorage.setItem(STORAGE_KEY, payload);
-                localStorage.setItem(getSanitizedRoomKey(st.roomCode), payload);
-                sessionStorage.setItem(STORAGE_KEY, payload);
+                localStorage.setItem(roomKey, metaPayload);
+                localStorage.setItem(`${STORAGE_KEY}_active_room`, st.roomCode);
             } catch (_) {
-                try {
-                    const lightPayload = JSON.stringify(buildCloudSafeState(st));
-                    localStorage.setItem(STORAGE_KEY, lightPayload);
-                    sessionStorage.setItem(STORAGE_KEY, lightPayload);
-                } catch (__) {
-                    // 스토리지 용량 제한 무시
-                }
+                // 용량 초과 방지: 이미 바이너리를 제외한 경량 메타만 저장하므로 안전
+            }
+            try {
+                sessionStorage.setItem(roomKey, metaPayload);
+            } catch (_) {
+                // 무시
             }
         }
 
         function loadState() {
             const fallback = createDefaultState();
+            let activeRoom = fallback.roomCode;
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const qRoom = (params.get("room") || "").trim();
+                const savedRoom = (localStorage.getItem(`${STORAGE_KEY}_active_room`) || "").trim();
+                activeRoom = qRoom || savedRoom || fallback.roomCode;
+            } catch (_) {
+                // 무시
+            }
+
             let parsed = null;
             try {
-                const fromRoom = localStorage.getItem(getSanitizedRoomKey(fallback.roomCode));
-                const fromMain = localStorage.getItem(STORAGE_KEY);
-                const fromSess = sessionStorage.getItem(STORAGE_KEY);
-                const rawStr = fromRoom || fromMain || fromSess;
-                if (rawStr) parsed = JSON.parse(rawStr);
+                const roomKey = getSanitizedRoomKey(activeRoom);
+                const fromRoomLocal = localStorage.getItem(roomKey);
+                const fromRoomSess = sessionStorage.getItem(roomKey);
+                const fromLegacy = localStorage.getItem(STORAGE_KEY);
+                const candidates = [fromRoomLocal, fromRoomSess, fromLegacy]
+                    .filter(Boolean)
+                    .map((s) => {
+                        try {
+                            return JSON.parse(s);
+                        } catch (_) {
+                            return null;
+                        }
+                    })
+                    .filter((obj) => obj && typeof obj === "object" && (!obj.roomCode || obj.roomCode === activeRoom));
+
+                if (candidates.length) {
+                    candidates.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+                    parsed = candidates[0];
+                }
             } catch (_) {
                 parsed = null;
             }
             window.state = normalizeStateShape(parsed);
+            window.state.roomCode = activeRoom;
             cloudSyncState.lastUpdatedTs = window.state.updatedAt || 0;
+            hasUnsavedChanges = false;
             updateSavedStatusUI();
+        }
+
+        async function syncAllDocumentAttachmentsToCloud(roomCode, docs) {
+            if (!window.__sfCloudSyncAdapter || typeof window.__sfCloudSyncAdapter.writeDocAttachment !== "function") {
+                return;
+            }
+            const roomKey = getSanitizedRoomKey(roomCode);
+            for (const docItem of docs || []) {
+                if (!docItem || !docItem.id) continue;
+                const dataUrl = docItem.fileDataUrl || docBinaryMemoryCache.get(docItem.id) || (await loadDocAttachmentFromLocalDb(docItem.id));
+                if (dataUrl && dataUrl.length <= 900000) {
+                    await window.__sfCloudSyncAdapter.writeDocAttachment(
+                        roomKey,
+                        docItem.id,
+                        dataUrl,
+                        docItem.fileName || "",
+                        docItem.fileType || ""
+                    );
+                }
+            }
         }
 
         async function saveAndSync(showFeedback = false) {
@@ -2280,14 +2448,16 @@
             window.state.updatedAt = Date.now();
             saveStateToLocal(window.state);
             cloudSyncState.lastUpdatedTs = window.state.updatedAt;
+            hasUnsavedChanges = false;
 
             let errorDetail = "";
             try {
                 cloudSyncState.isSyncing = true;
-                const cloudPayload = buildCloudSafeState(window.state);
+                const cloudPayload = buildMetadataOnlyState(window.state);
                 const writeResult = await writeStateToCloud(window.state.roomCode, cloudPayload);
                 if (writeResult.ok) {
                     cloudSyncState.mode = "synced";
+                    await syncAllDocumentAttachmentsToCloud(window.state.roomCode, window.state.documents);
                 } else {
                     cloudSyncState.mode = "local-only";
                     errorDetail = writeResult.detail || "응답 오류";
@@ -2303,7 +2473,7 @@
             if (showFeedback) {
                 const msg =
                     cloudSyncState.mode === "synced"
-                        ? `"${window.state.roomCode}" 방에 저장 및 동기화 완료!`
+                        ? `"${window.state.roomCode}" 방에 영구 저장 및 동기화 완료!`
                         : `기기에 저장되었습니다. (동기화 연결 실패: ${errorDetail || "로컬 저장 모드"})`;
                 showToast(msg);
                 setSyncModalFeedback(msg, cloudSyncState.mode !== "synced");
@@ -2325,6 +2495,9 @@
 
         async function pullCloudNow(showFeedback = false) {
             if (!window.state) return false;
+            if (hasUnsavedChanges && !showFeedback) {
+                return false;
+            }
             if (cloudSyncState.isSyncing) {
                 if (showFeedback) setSyncModalFeedback("현재 동기화 작업 진행 중입니다. 잠시만 기다려 주세요.");
                 return false;
@@ -2344,9 +2517,13 @@
                 const remoteState = normalizeStateShape(readResult.payload);
                 cloudSyncState.mode = "synced";
 
-                if ((remoteState.updatedAt || 0) > (cloudSyncState.lastUpdatedTs || 0)) {
+                const localTs = Math.max(Number(window.state?.updatedAt) || 0, Number(cloudSyncState.lastUpdatedTs) || 0);
+                const remoteTs = Number(remoteState.updatedAt) || 0;
+
+                if (remoteTs > localTs) {
                     window.state = remoteState;
-                    cloudSyncState.lastUpdatedTs = remoteState.updatedAt || Date.now();
+                    cloudSyncState.lastUpdatedTs = remoteTs;
+                    hasUnsavedChanges = false;
                     saveStateToLocal(window.state);
                     rerenderAllViews();
                     updateSavedStatusUI(undefined, false);
@@ -2358,7 +2535,12 @@
                     return true;
                 }
 
-                updateSavedStatusUI(undefined, false);
+                if (localTs > remoteTs && !hasUnsavedChanges) {
+                    await writeStateToCloud(window.state.roomCode, buildMetadataOnlyState(window.state));
+                    cloudSyncState.lastUpdatedTs = localTs;
+                }
+
+                updateSavedStatusUI(undefined, hasUnsavedChanges);
                 const msg = "이미 최신 상태입니다.";
                 if (showFeedback) {
                     showToast(msg);
@@ -2367,7 +2549,7 @@
                 return false;
             } catch (err) {
                 cloudSyncState.mode = "local-only";
-                updateSavedStatusUI(undefined, false);
+                updateSavedStatusUI(undefined, hasUnsavedChanges);
                 const msg = `동기화 서버 연결 실패 (${err?.message || "네트워크 오류"}). 로컬 데이터로 동작 중입니다.`;
                 if (showFeedback) {
                     showToast(msg);
@@ -2392,8 +2574,20 @@
 
             document.addEventListener("visibilitychange", () => {
                 if (!document.hidden) {
+                    if (!hasUnsavedChanges) {
+                        loadState();
+                        rerenderAllViews();
+                    }
                     pullCloudNow(false);
                 }
+            });
+
+            window.addEventListener("pageshow", () => {
+                if (!hasUnsavedChanges) {
+                    loadState();
+                    rerenderAllViews();
+                }
+                pullCloudNow(false);
             });
         }
 
@@ -3256,14 +3450,20 @@
                 window.state.documents = [];
             }
 
+            const newDocId = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+            if (fileInfo.fileDataUrl) {
+                await saveDocAttachmentToLocalDb(newDocId, fileInfo.fileDataUrl, fileInfo.fileName, fileInfo.fileType);
+            }
+
             window.state.documents.unshift({
-                id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                id: newDocId,
                 category,
                 title,
                 refCode,
                 note,
                 fileName: fileInfo.fileName,
                 fileType: fileInfo.fileType,
+                hasAttachment: Boolean(fileInfo.fileDataUrl || fileInfo.fileName),
                 fileDataUrl: fileInfo.fileDataUrl,
                 createdAt: new Date().toLocaleDateString("ko-KR")
             });
@@ -3299,12 +3499,8 @@
 
         function closeDocPreviewModal() {
             const modal = document.getElementById("doc-preview-modal");
-            const body = document.getElementById("doc-preview-modal-body");
-            if (modal) {
-                modal.classList.add("hidden");
-                modal.style.display = "";
-            }
-            if (body) body.innerHTML = "";
+            const bodyEl = document.getElementById("doc-preview-modal-body");
+            if (bodyEl) bodyEl.innerHTML = "";
             if (currentPreviewBlobUrl) {
                 try {
                     URL.revokeObjectURL(currentPreviewBlobUrl);
@@ -3314,15 +3510,40 @@
                 currentPreviewBlobUrl = null;
             }
             currentPreviewDocId = null;
+            if (modal) {
+                modal.classList.add("hidden");
+                modal.style.display = "";
+            }
         }
 
-        function openCurrentDocInNewTab() {
+        async function resolveDocumentDataUrl(docItem) {
+            if (!docItem) return "";
+            if (docItem.fileDataUrl) return docItem.fileDataUrl;
+            const fromLocal = await loadDocAttachmentFromLocalDb(docItem.id);
+            if (fromLocal) {
+                docItem.fileDataUrl = fromLocal;
+                return fromLocal;
+            }
+            if (window.__sfCloudSyncAdapter && typeof window.__sfCloudSyncAdapter.readDocAttachment === "function") {
+                const roomKey = getSanitizedRoomKey(window.state?.roomCode);
+                const cloudAtt = await window.__sfCloudSyncAdapter.readDocAttachment(roomKey, docItem.id);
+                if (cloudAtt && cloudAtt.fileDataUrl) {
+                    docItem.fileDataUrl = cloudAtt.fileDataUrl;
+                    await saveDocAttachmentToLocalDb(docItem.id, cloudAtt.fileDataUrl, docItem.fileName, docItem.fileType);
+                    return cloudAtt.fileDataUrl;
+                }
+            }
+            return "";
+        }
+
+        async function openCurrentDocInNewTab() {
             const target = (window.state?.documents || []).find((d) => d.id === currentPreviewDocId);
-            if (!target || !target.fileDataUrl) {
+            const dataUrl = await resolveDocumentDataUrl(target);
+            if (!target || !dataUrl) {
                 showToast("열 수 있는 파일 데이터가 없습니다.");
                 return;
             }
-            const blobUrl = dataUrlToBlobUrl(target.fileDataUrl);
+            const blobUrl = dataUrlToBlobUrl(dataUrl);
             if (blobUrl) {
                 const win = window.open(blobUrl, "_blank");
                 if (!win) {
@@ -3335,22 +3556,19 @@
                 showToast("브라우저 팝업 차단으로 새 탭을 열지 못했습니다.");
                 return;
             }
-            const isImg = String(target.fileType || "").startsWith("image/") || String(target.fileDataUrl).startsWith("data:image/");
+            const isImg = String(target.fileType || "").startsWith("image/") || String(dataUrl).startsWith("data:image/");
             fallbackWin.document.open();
             fallbackWin.document.write(
                 isImg
-                    ? `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${escapeHtml(target.title)}</title></head><body style="margin:0;background:#0f172a;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${target.fileDataUrl}" style="max-width:100%;height:auto;" /></body></html>`
-                    : `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${escapeHtml(target.title)}</title></head><body style="margin:0;"><iframe src="${target.fileDataUrl}" style="width:100vw;height:100vh;border:0;"></iframe></body></html>`
+                    ? `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${escapeHtml(target.title)}</title></head><body style="margin:0;background:#0f172a;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${dataUrl}" style="max-width:100%;height:auto;" /></body></html>`
+                    : `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${escapeHtml(target.title)}</title></head><body style="margin:0;"><iframe src="${dataUrl}" style="width:100vw;height:100vh;border:0;"></iframe></body></html>`
             );
             fallbackWin.document.close();
         }
 
-        function previewTravelDocument(docId) {
+        async function previewTravelDocument(docId) {
             const target = (window.state?.documents || []).find((d) => d.id === docId);
-            if (!target || !target.fileDataUrl) {
-                showToast("미리볼 수 있는 첨부 파일 데이터가 없습니다.");
-                return;
-            }
+            if (!target) return;
 
             if (currentPreviewBlobUrl) {
                 try {
@@ -3369,23 +3587,31 @@
 
             if (titleEl) titleEl.textContent = target.title || "서류 미리보기";
             if (subEl) subEl.textContent = [target.category, target.refCode, target.fileName].filter(Boolean).join(" · ");
+            if (bodyEl) bodyEl.innerHTML = `<p class="text-xs font-bold text-slate-500">첨부 파일을 불러오는 중...</p>`;
+            if (modal) modal.classList.remove("hidden");
 
-            const isImg = String(target.fileType || "").startsWith("image/") || String(target.fileDataUrl).startsWith("data:image/");
-            const blobUrl = dataUrlToBlobUrl(target.fileDataUrl);
+            const dataUrl = await resolveDocumentDataUrl(target);
+            if (!dataUrl) {
+                closeDocPreviewModal();
+                showToast("미리볼 수 있는 첨부 파일 데이터가 없습니다.");
+                return;
+            }
+
+            const isImg = String(target.fileType || "").startsWith("image/") || String(dataUrl).startsWith("data:image/");
+            const blobUrl = dataUrlToBlobUrl(dataUrl);
             if (blobUrl) currentPreviewBlobUrl = blobUrl;
-            const displaySrc = blobUrl || target.fileDataUrl;
+            const displaySrc = blobUrl || dataUrl;
 
             if (bodyEl) {
                 bodyEl.innerHTML = isImg
                     ? `<img src="${displaySrc}" alt="${escapeHtml(target.title)}" class="max-w-full max-h-[76dvh] w-auto h-auto object-contain rounded-xl shadow-md" />`
                     : `<iframe src="${displaySrc}" title="${escapeHtml(target.title)}" class="w-full h-[74dvh] rounded-xl border-0 bg-white"></iframe>`;
             }
-
-            if (modal) modal.classList.remove("hidden");
         }
 
         function deleteTravelDocument(docId) {
             window.state.documents = (window.state.documents || []).filter((d) => d.id !== docId);
+            deleteDocAttachmentFromLocalDb(docId);
             renderDocuments();
             markUnsaved("서류가 삭제되었습니다. '저장하기'를 눌러 확정하세요.");
         }
@@ -3431,7 +3657,7 @@
             }
 
             container.innerHTML = filtered.map((docItem) => {
-                const hasFile = Boolean(docItem.fileDataUrl);
+                const hasFile = Boolean(docItem.hasAttachment || docItem.fileDataUrl || docBinaryMemoryCache.has(docItem.id));
                 return `
                     <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
                         <div class="flex items-start justify-between gap-2">
