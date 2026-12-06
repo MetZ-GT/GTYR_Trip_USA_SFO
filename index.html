@@ -294,48 +294,73 @@
         </div>
 
         <div class="border-t border-slate-100 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 no-print">
-            <div class="max-w-7xl mx-auto px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
-                <button
-                    type="button"
-                    id="main-tab-schedule"
-                    onclick="switchMainTab('schedule')"
-                    class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition bg-sf-navy text-white"
-                >
-                    🗺️ 일정 &amp; Option 보관함
-                </button>
-                <button
-                    type="button"
-                    id="main-tab-budget"
-                    onclick="switchMainTab('budget')"
-                    class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                >
-                    💵 예산 계산기
-                </button>
-                <button
-                    type="button"
-                    id="main-tab-checklist"
-                    onclick="switchMainTab('checklist')"
-                    class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                >
-                    ✅ 출발 체크리스트
-                </button>
-                <button
-                    type="button"
-                    id="main-tab-documents"
-                    onclick="switchMainTab('documents')"
-                    class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                >
-                    📁 필요 서류
-                </button>
-                <button
-                    type="button"
-                    id="main-tab-logistics"
-                    onclick="switchMainTab('logistics')"
-                    class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                >
-                    ✈️ 항공 · 숙소 · 교통
-                </button>
+            <div class="max-w-7xl mx-auto px-4 py-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <button
+                        type="button"
+                        id="main-tab-schedule"
+                        onclick="switchMainTab('schedule')"
+                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 transition bg-sf-navy text-white"
+                    >
+                        🗺️ 일정 &amp; Option 보관함
+                    </button>
+                    <button
+                        type="button"
+                        id="main-tab-budget"
+                        onclick="switchMainTab('budget')"
+                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    >
+                        💵 예산 계산기
+                    </button>
+                    <button
+                        type="button"
+                        id="main-tab-checklist"
+                        onclick="switchMainTab('checklist')"
+                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    >
+                        ✅ 출발 체크리스트
+                    </button>
+                    <button
+                        type="button"
+                        id="main-tab-documents"
+                        onclick="switchMainTab('documents')"
+                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    >
+                        📁 필요 서류
+                    </button>
+                    <button
+                        type="button"
+                        id="main-tab-logistics"
+                        onclick="switchMainTab('logistics')"
+                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    >
+                        ✈️ 항공 · 숙소 · 교통
+                    </button>
+                </div>
+
+                <div class="w-full xl:w-80 shrink-0">
+                    <div class="flex items-center gap-1.5">
+                        <input
+                            id="schedule-option-search-input"
+                            type="search"
+                            value=""
+                            oninput="handleScheduleAndOptionSearch(this.value)"
+                            placeholder="전체 탭 통합 검색 (일정·Option·예산·서류)"
+                            aria-label="전체 여행 항목 통합 검색"
+                            class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sf-bay"
+                        />
+                        <button
+                            type="button"
+                            id="schedule-option-search-clear"
+                            onclick="clearScheduleAndOptionSearch()"
+                            class="hidden px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                        >
+                            지우기
+                        </button>
+                    </div>
+                </div>
             </div>
+            <div id="schedule-option-search-results" class="hidden max-w-7xl mx-auto px-4 pb-2.5"></div>
         </div>
 
         <div id="day-strip-wrapper" class="border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60">
@@ -1043,6 +1068,7 @@
         let currentPreviewDocId = null;
         let currentPreviewBlobUrl = null;
         let hasUnsavedChanges = false;
+        let searchQueryText = "";
         const docBinaryMemoryCache = new Map();
 
         const DOC_IDB_NAME = "sf_concierge_docs_idb_v1";
@@ -1611,8 +1637,422 @@
                 return result;
             })();
 
-            if (!commonOnly) return numberedAll;
-            return numberedAll.filter((it) => (it.track || "both") === "both");
+            return commonOnly ? numberedAll.filter((it) => (it.track || "both") === "both") : numberedAll;
+        }
+
+        const HANGUL_INITIALS = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+        const HANGUL_MEDIALS = ["ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅘ", "ㅙ", "ㅚ", "ㅛ", "ㅜ", "ㅝ", "ㅞ", "ㅟ", "ㅠ", "ㅡ", "ㅢ", "ㅣ"];
+        const HANGUL_FINALS = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+
+        function decomposeHangulChar(ch) {
+            const code = ch.charCodeAt(0);
+            if (code >= 0xac00 && code <= 0xd7a3) {
+                const offset = code - 0xac00;
+                const cho = Math.floor(offset / (21 * 28));
+                const jung = Math.floor((offset % (21 * 28)) / 28);
+                const jong = offset % 28;
+                return {
+                    cho: HANGUL_INITIALS[cho] || "",
+                    jung: HANGUL_MEDIALS[jung] || "",
+                    jong: HANGUL_FINALS[jong] || "",
+                    isSyllable: true
+                };
+            }
+            return { cho: ch.toLowerCase(), jung: "", jong: "", isSyllable: false };
+        }
+
+        function extractHangulChosung(text) {
+            return Array.from(String(text || ""))
+                .map((ch) => {
+                    const code = ch.charCodeAt(0);
+                    if (code >= 0xac00 && code <= 0xd7a3) {
+                        return HANGUL_INITIALS[Math.floor((code - 0xac00) / (21 * 28))];
+                    }
+                    return ch.toLowerCase();
+                })
+                .join("");
+        }
+
+        function isCharFuzzyMatch(queryCh, targetCh) {
+            const q = String(queryCh || "").toLowerCase();
+            const t = String(targetCh || "").toLowerCase();
+            if (!q || !t) return false;
+            if (q === t) return true;
+
+            const qDec = decomposeHangulChar(q);
+            const tDec = decomposeHangulChar(t);
+
+            // 초성만 입력된 경우 (예: "ㄱㅁ" -> "금문")
+            if (!qDec.isSyllable && HANGUL_INITIALS.includes(q)) {
+                return tDec.cho === q;
+            }
+
+            // 받침 없는 음절 앞글자 입력 (예: "요" -> "요세미티", "페" -> "페리")
+            if (qDec.isSyllable && !qDec.jong && tDec.isSyllable) {
+                return qDec.cho === tDec.cho && qDec.jung === tDec.jung;
+            }
+
+            return false;
+        }
+
+        function computeFuzzyScoreForText(rawQuery, rawTarget) {
+            const query = String(rawQuery || "").trim().toLowerCase().replace(/\s+/g, "");
+            const target = String(rawTarget || "").trim().toLowerCase();
+            const compactTarget = target.replace(/\s+/g, "");
+            if (!query || !compactTarget) return 0;
+
+            let bestScore = 0;
+
+            // 1. 정확/앞글자/부분 문자열 일치
+            if (compactTarget.startsWith(query)) {
+                bestScore = Math.max(bestScore, 120 + Math.min(30, query.length * 4));
+            }
+            const subIdx = compactTarget.indexOf(query);
+            if (subIdx >= 0) {
+                bestScore = Math.max(bestScore, 95 - Math.min(25, subIdx));
+            }
+
+            // 단어별 앞글자 일치 (예: "그랜" -> "Grand Hyatt", "모스" -> "Moscone")
+            const words = target.split(/[\s·&/(),\-]+/).filter(Boolean);
+            for (const w of words) {
+                if (w.startsWith(query)) {
+                    bestScore = Math.max(bestScore, 105);
+                } else if (w.includes(query)) {
+                    bestScore = Math.max(bestScore, 82);
+                }
+            }
+
+            // 2. 초성 일치 (예: "ㅇㅅㅁㅌ" -> "요세미티", "ㅍㄹㅅㄷㅇ" -> "프레시디오")
+            const choTarget = extractHangulChosung(compactTarget);
+            const choQuery = extractHangulChosung(query);
+            if (choQuery.length >= 2 && choTarget.includes(choQuery)) {
+                const choStartBonus = choTarget.startsWith(choQuery) ? 18 : 0;
+                bestScore = Math.max(bestScore, 76 + choStartBonus);
+            }
+
+            // 3. 자모·앞글자 유사도 순차 매칭 (오타/글자 빠짐/유사 음절 허용)
+            const targetChars = Array.from(compactTarget);
+            const queryChars = Array.from(query);
+            let qIdx = 0;
+            let tIdx = 0;
+            let matchedCount = 0;
+            let consecutiveMatches = 0;
+            let maxConsecutive = 0;
+            let firstMatchPos = -1;
+
+            while (qIdx < queryChars.length && tIdx < targetChars.length) {
+                if (isCharFuzzyMatch(queryChars[qIdx], targetChars[tIdx])) {
+                    if (firstMatchPos === -1) firstMatchPos = tIdx;
+                    matchedCount += 1;
+                    consecutiveMatches += 1;
+                    if (consecutiveMatches > maxConsecutive) {
+                        maxConsecutive = consecutiveMatches;
+                    }
+                    qIdx += 1;
+                } else {
+                    consecutiveMatches = 0;
+                }
+                tIdx += 1;
+            }
+
+            if (matchedCount > 0) {
+                const coverage = matchedCount / queryChars.length;
+                if (queryChars.length === 1 && matchedCount === 1) {
+                    const prefixBonus = firstMatchPos <= 3 ? 12 : 0;
+                    bestScore = Math.max(bestScore, 52 + prefixBonus);
+                } else if (coverage >= 0.6) {
+                    const seqScore = Math.round(coverage * 65 + maxConsecutive * 6 - Math.max(0, firstMatchPos) * 0.5);
+                    bestScore = Math.max(bestScore, Math.min(92, Math.max(45, seqScore)));
+                }
+            }
+
+            return bestScore;
+        }
+
+        function scoreScheduleOrOptionEntry(rawQuery, entry) {
+            const q = String(rawQuery || "").trim();
+            if (!q || !entry) return 0;
+
+            const titleScore = computeFuzzyScoreForText(q, entry.title) * 1.25;
+            const locationScore = computeFuzzyScoreForText(q, entry.location) * 1.1;
+            const descScore = computeFuzzyScoreForText(q, entry.desc) * 0.85;
+            const timeScore = computeFuzzyScoreForText(q, entry.time) * 0.6;
+            const trackScore = computeFuzzyScoreForText(q, getTrackBadgeText(entry.track || "both")) * 0.7;
+
+            return Math.max(titleScore, locationScore, descScore, timeScore, trackScore);
+        }
+
+        function collectAllSearchMatches(rawQuery) {
+            const q = String(rawQuery || "").trim();
+            if (!q) return [];
+
+            const results = [];
+
+            // 1. 전 일정(12/11 ~ 12/17 모든 날짜) 검색
+            DAYS_META.forEach((dMeta) => {
+                const rawDayItems = Array.isArray(window.state?.schedule?.[dMeta.day])
+                    ? window.state.schedule[dMeta.day]
+                    : [];
+                const numberedAll = getNumberedItemsForDay(dMeta.day);
+                const sourceList = numberedAll.length ? numberedAll : rawDayItems;
+                sourceList.forEach((it) => {
+                    const score = scoreScheduleOrOptionEntry(q, it);
+                    if (score >= 45) {
+                        results.push({
+                            kind: "schedule",
+                            day: dMeta.day,
+                            dayLabel: dMeta.label,
+                            id: it.id,
+                            seqLabel: it.seqLabel || "",
+                            title: it.title,
+                            time: it.time || "",
+                            location: it.location || "San Francisco",
+                            track: it.track || "both",
+                            desc: it.desc || "",
+                            score
+                        });
+                    }
+                });
+            });
+
+            // 2. Option 보관함 전체 검색
+            const opts = Array.isArray(window.state?.options) ? window.state.options : [];
+            opts.forEach((opt) => {
+                const score = scoreScheduleOrOptionEntry(q, opt);
+                if (score >= 45) {
+                    results.push({
+                        kind: "option",
+                        day: "",
+                        dayLabel: "Option 보관함",
+                        id: opt.id,
+                        seqLabel: "OPT",
+                        title: opt.title,
+                        time: opt.time || "",
+                        location: opt.location || "San Francisco",
+                        track: opt.track || "both",
+                        desc: opt.desc || "",
+                        score
+                    });
+                }
+            });
+
+            // 3. 예산 항목 검색
+            const budgetList = Array.isArray(window.state?.budgetItems) ? window.state.budgetItems : [];
+            budgetList.forEach((bud) => {
+                const amtLabel = Number.isFinite(Number(bud.amount)) ? `$${Number(bud.amount).toFixed(2)}` : "";
+                const score = Math.max(
+                    computeFuzzyScoreForText(q, bud.title) * 1.2,
+                    computeFuzzyScoreForText(q, bud.category) * 1.0,
+                    computeFuzzyScoreForText(q, bud.note) * 0.9,
+                    computeFuzzyScoreForText(q, amtLabel) * 0.7
+                );
+                if (score >= 45) {
+                    results.push({
+                        kind: "budget",
+                        day: "",
+                        dayLabel: `예산 · ${bud.category || "기타"}`,
+                        id: bud.id,
+                        seqLabel: "$",
+                        title: bud.title,
+                        time: amtLabel,
+                        location: bud.category || "예산 계산기",
+                        track: "both",
+                        desc: bud.note || "",
+                        score
+                    });
+                }
+            });
+
+            // 4. 출발 체크리스트 검색
+            const chkList = Array.isArray(window.state?.checklist) ? window.state.checklist : [];
+            chkList.forEach((chk) => {
+                const score = computeFuzzyScoreForText(q, chk.text) * 1.15;
+                if (score >= 45) {
+                    results.push({
+                        kind: "checklist",
+                        day: "",
+                        dayLabel: "체크리스트",
+                        id: chk.id,
+                        seqLabel: chk.done ? "✓" : "□",
+                        title: chk.text,
+                        time: chk.done ? "완료" : "준비 전",
+                        location: "출발 체크리스트",
+                        track: "both",
+                        desc: "",
+                        score
+                    });
+                }
+            });
+
+            // 5. 필요 서류 검색
+            const docList = Array.isArray(window.state?.documents) ? window.state.documents : [];
+            docList.forEach((docItem) => {
+                const score = Math.max(
+                    computeFuzzyScoreForText(q, docItem.title) * 1.2,
+                    computeFuzzyScoreForText(q, docItem.category) * 1.0,
+                    computeFuzzyScoreForText(q, docItem.refCode) * 1.0,
+                    computeFuzzyScoreForText(q, docItem.note) * 0.9,
+                    computeFuzzyScoreForText(q, docItem.fileName) * 0.85
+                );
+                if (score >= 45) {
+                    results.push({
+                        kind: "documents",
+                        day: "",
+                        dayLabel: `서류 · ${docItem.category || "기타"}`,
+                        id: docItem.id,
+                        seqLabel: "DOC",
+                        title: docItem.title,
+                        time: docItem.refCode || "",
+                        location: docItem.fileName || docItem.category || "필요 서류",
+                        track: "both",
+                        desc: docItem.note || "",
+                        score
+                    });
+                }
+            });
+
+            // 6. 항공·숙소·교통 메모 검색
+            const logList = Array.isArray(window.state?.logisticsNotes) ? window.state.logisticsNotes : [];
+            logList.forEach((logItem) => {
+                const score = computeFuzzyScoreForText(q, logItem.text) * 1.1;
+                if (score >= 45) {
+                    results.push({
+                        kind: "logistics",
+                        day: "",
+                        dayLabel: "항공·숙소·교통",
+                        id: logItem.id,
+                        seqLabel: "INFO",
+                        title: logItem.text,
+                        time: "",
+                        location: "항공 · 숙소 · 교통 메모",
+                        track: "both",
+                        desc: "",
+                        score
+                    });
+                }
+            });
+
+            results.sort((a, b) => b.score - a.score);
+            return results;
+        }
+
+        function handleScheduleAndOptionSearch(val) {
+            searchQueryText = String(val ?? "");
+            const clearBtn = document.getElementById("schedule-option-search-clear");
+            if (clearBtn) {
+                if (searchQueryText.trim()) clearBtn.classList.remove("hidden");
+                else clearBtn.classList.add("hidden");
+            }
+            renderScheduleAndOptionSearchResults();
+        }
+
+        function clearScheduleAndOptionSearch() {
+            searchQueryText = "";
+            const input = document.getElementById("schedule-option-search-input");
+            const clearBtn = document.getElementById("schedule-option-search-clear");
+            if (input) input.value = "";
+            if (clearBtn) clearBtn.classList.add("hidden");
+            renderScheduleAndOptionSearchResults();
+        }
+
+        function jumpToSearchResult(kind, dayStr, itemId) {
+            if (kind === "schedule" && dayStr) {
+                switchMainTab("schedule");
+                selectDay(dayStr);
+                const listEl = document.getElementById("schedule-list-container");
+                if (listEl) listEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                showToast(`${dayStr} 일정으로 이동했습니다.`);
+            } else if (kind === "option") {
+                switchMainTab("schedule");
+                const vaultEl = document.getElementById("option-vault-container");
+                if (vaultEl) vaultEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                showToast("Option 보관함에서 해당 항목을 확인하세요.");
+            } else if (["budget", "checklist", "documents", "logistics"].includes(kind)) {
+                switchMainTab(kind);
+                const tabNames = {
+                    budget: "예산 계산기",
+                    checklist: "출발 체크리스트",
+                    documents: "필요 서류",
+                    logistics: "항공 · 숙소 · 교통"
+                };
+                showToast(`${tabNames[kind] || "해당 탭"}으로 이동했습니다.`);
+            }
+        }
+
+        function renderScheduleAndOptionSearchResults() {
+            const box = document.getElementById("schedule-option-search-results");
+            if (!box) return;
+
+            const trimmed = searchQueryText.trim();
+            if (!trimmed) {
+                box.classList.add("hidden");
+                box.innerHTML = "";
+                return;
+            }
+
+            const matches = collectAllSearchMatches(trimmed);
+            box.classList.remove("hidden");
+
+            if (!matches.length) {
+                box.innerHTML = `
+                    <div class="p-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
+                        "<span class="font-extrabold">${escapeHtml(trimmed)}</span>"와 유사한 전체 항목이 없습니다. 장소명·초성·앞글자로 다시 검색해 보세요.
+                    </div>
+                `;
+                return;
+            }
+
+            const topMatches = matches.slice(0, 15);
+            box.innerHTML = `
+                <div class="p-2.5 rounded-xl border border-sf-bay/35 bg-sky-50/70 dark:bg-sky-950/30 space-y-2">
+                    <div class="flex items-center justify-between text-[11px] font-extrabold text-sf-bay dark:text-sky-300 px-0.5">
+                        <span>🔎 전체 항목 검색 결과 (${matches.length}건)</span>
+                        ${matches.length > 15 ? `<span class="text-[10px] text-slate-500">상위 15건 표시</span>` : ""}
+                    </div>
+                    <div class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                        ${topMatches.map((m) => {
+                            const badgeColor =
+                                m.kind === "option"
+                                    ? "#475569"
+                                    : m.kind === "budget"
+                                    ? "#0D9488"
+                                    : m.kind === "checklist"
+                                    ? "#16A34A"
+                                    : m.kind === "documents"
+                                    ? "#4F46E5"
+                                    : m.kind === "logistics"
+                                    ? "#7C3AED"
+                                    : getTrackColor(m.track);
+                            const tagLabel = m.kind === "schedule" ? m.dayLabel : m.dayLabel;
+                            const actionLabel = m.kind === "option" ? "보관함 ↗" : "이동 ↗";
+                            return `
+                                <button
+                                    type="button"
+                                    onclick="jumpToSearchResult('${escapeHtml(m.kind)}', '${escapeHtml(m.day)}', '${escapeHtml(m.id)}')"
+                                    class="w-full text-left p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-sf-bay transition flex items-start justify-between gap-2"
+                                >
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span style="background-color:${badgeColor}" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white shrink-0">
+                                                ${escapeHtml(tagLabel)}
+                                            </span>
+                                            <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                                ${escapeHtml(m.title)}
+                                            </span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                            ${m.time ? `${escapeHtml(m.time)} · ` : ""}📍 ${escapeHtml(m.location)}
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-extrabold text-sf-bay dark:text-sky-300 shrink-0">
+                                        ${actionLabel}
+                                    </span>
+                                </button>
+                            `;
+                        }).join("")}
+                    </div>
+                </div>
+            `;
         }
 
         function toggleDarkMode() {
@@ -2601,6 +3041,7 @@
             renderDayStrip();
             renderScheduleList();
             renderOptionVault();
+            renderScheduleAndOptionSearchResults();
             renderBudget();
             renderChecklist();
             renderDocuments();
