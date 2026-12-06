@@ -375,30 +375,30 @@
                             class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
                         >
                             +
-                        </button>
-                        <button
-                            type="button"
-                            onclick="resetMapZoom()"
-                            class="px-2.5 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700"
-                        >
-                            초기화
-                        </button>
+                <div class="px-4 py-2 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-sf-terracotta inline-block"></span>
+                            공통 동선 (실선)
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-sf-bay inline-block"></span>
+                            공통 ↔ 내 일정 (파란 점선)
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-sf-rose inline-block"></span>
+                            공통 ↔ 와이프 일정 (핑크 점선)
+                        </span>
                     </div>
-                </div>
-
-                <div class="px-4 py-2 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold">
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full bg-sf-terracotta inline-block"></span>
-                        공통 동선 (실선)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full bg-sf-bay inline-block"></span>
-                        공통 ↔ 내 일정 (파란 점선)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full bg-sf-rose inline-block"></span>
-                        공통 ↔ 와이프 일정 (핑크 점선)
-                    </span>
+                    <button
+                        type="button"
+                        id="route-toggle-btn"
+                        onclick="toggleRouteLines()"
+                        aria-pressed="true"
+                        class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-extrabold hover:bg-slate-100 dark:hover:bg-slate-700 transition no-print"
+                    >
+                        🛤️ 동선: ON
+                    </button>
                 </div>
 
                 <div class="w-full h-[380px] sm:h-[440px] relative bg-slate-100 dark:bg-slate-800">
@@ -1988,6 +1988,16 @@
             const subEl = document.getElementById("map-day-sub");
             const zoomLabel = document.getElementById("map-zoom-label");
             const summaryEl = document.getElementById("map-stops-summary");
+            const routeToggleBtn = document.getElementById("route-toggle-btn");
+            const showRoutes = window.state?.showRouteLines !== false;
+
+            if (routeToggleBtn) {
+                routeToggleBtn.textContent = showRoutes ? "🛤️ 동선: ON" : "🛤️ 동선: OFF";
+                routeToggleBtn.setAttribute("aria-pressed", showRoutes ? "true" : "false");
+                routeToggleBtn.className = showRoutes
+                    ? "px-2.5 py-1 rounded-lg border border-sf-terracotta/50 bg-sf-terracotta/10 text-sf-terracotta text-[11px] font-extrabold hover:bg-sf-terracotta/20 transition no-print"
+                    : "px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-extrabold hover:bg-slate-200 dark:hover:bg-slate-700 transition no-print";
+            }
 
             const zoomScale = window.state.mapZoom || 1;
             if (zoomLabel) zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
@@ -2025,14 +2035,16 @@
                 const weightBase = Math.max(2.5, 4 * zoomScale);
 
                 const commonItems = items.filter((it) => (it.track || "both") === "both");
-                for (let i = 0; i < commonItems.length - 1; i += 1) {
-                    const a = [commonItems[i].lat, commonItems[i].lng];
-                    const b = [commonItems[i + 1].lat, commonItems[i + 1].lng];
-                    L.polyline([a, b], {
-                        color: "#C85A32",
-                        weight: weightBase,
-                        opacity: 0.9
-                    }).addTo(routeLayerGroup);
+                if (showRoutes) {
+                    for (let i = 0; i < commonItems.length - 1; i += 1) {
+                        const a = [commonItems[i].lat, commonItems[i].lng];
+                        const b = [commonItems[i + 1].lat, commonItems[i + 1].lng];
+                        L.polyline([a, b], {
+                            color: "#C85A32",
+                            weight: weightBase,
+                            opacity: 0.9
+                        }).addTo(routeLayerGroup);
+                    }
                 }
 
                 items.forEach((it, idx) => {
@@ -2040,7 +2052,7 @@
                     const pt = [it.lat, it.lng];
                     bounds.push(pt);
 
-                    if (track === "me" || track === "wife") {
+                    if (showRoutes && (track === "me" || track === "wife")) {
                         const lineColor = track === "me" ? "#0284C7" : "#EC4899";
                         let prevCommon = null;
                         for (let p = idx - 1; p >= 0; p -= 1) {
@@ -2264,6 +2276,7 @@
                 selectedDay: "12/11 (금)",
                 activeTab: "schedule",
                 mapZoom: 1,
+                showRouteLines: true,
                 schedule: createInitialSchedule(),
                 options: createDefaultOptions(),
                 checklist: createDefaultChecklist(),
@@ -2380,6 +2393,7 @@
                 selectedDay: DAYS_META.some((d) => d.day === raw.selectedDay) ? raw.selectedDay : base.selectedDay,
                 activeTab: ["schedule", "budget", "checklist", "documents", "logistics"].includes(raw.activeTab) ? raw.activeTab : "schedule",
                 mapZoom: typeof raw.mapZoom === "number" && !Number.isNaN(raw.mapZoom) ? raw.mapZoom : 1,
+                showRouteLines: typeof raw.showRouteLines === "boolean" ? raw.showRouteLines : true,
                 schedule: mergedSchedule,
                 options: dedupedOptions,
                 checklist: Array.isArray(raw.checklist) && raw.checklist.length ? raw.checklist : base.checklist,
@@ -2788,6 +2802,14 @@
         function resetMapZoom() {
             window.state.mapZoom = 1;
             renderMap();
+        }
+
+        function toggleRouteLines() {
+            if (!window.state) window.state = createDefaultState();
+            const nextState = !(window.state.showRouteLines !== false);
+            window.state.showRouteLines = nextState;
+            renderMap();
+            markUnsaved(`지도 동선 표시가 ${nextState ? "켜졌습니다(ON)" : "꺼졌습니다(OFF)"}. '저장하기'를 눌러 확정하세요.`);
         }
 
         function renderOptionVault() {
